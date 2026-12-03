@@ -44,6 +44,11 @@
     <textarea class="editor" id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="File contents"></textarea>
     <div class="controls">
       <label>Entry <select id="entry" aria-label="Protocol file to verify"></select></label>
+      <label title="BDD: walk the decision tree with SPBDD sets of errors (one record at a time). SAT: the SAT encodings of the paper (Sec. 4.1, Algorithm 1), solved by CaDiCaL one terminating path at a time.">Backend
+        <select id="backend">
+          <option value="bdd">BDD (SPBDD)</option><option value="sat">SAT (CaDiCaL)</option>
+        </select>
+      </label>
       <label title="How the last step of the correctability check (two errors with the same syndrome whose product is a logical operator) is answered">Correctability method
         <select id="fqcv">
           <option>image</option><option>table</option><option>square</option><option>bruteforce</option>
