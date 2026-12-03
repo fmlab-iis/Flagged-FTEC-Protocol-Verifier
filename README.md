@@ -360,6 +360,15 @@ record, each condition with a record of its own (`record1`, `record3` in
 `--json-out`). A forward Pauli-frame simulation reproduces every one on the
 distance-3 protocols.
 
+On the bundled protocols (input errors included, [[49,1,7]] not run) the SAT
+backend agrees with the BDD backend on circuit validity, correctability (the
+same failing paths and t), flag bugs and every verdict, except for the
+per-path control-flow bugs above (fig5: 6 paths, Bha23 [[5,1,3]]: 8). It is
+slower on most d = 5 protocols (CB18 [[17,1,5]] 786 s against 218 s, Du24
+[[17,1,5]] 2513 s against 300 s) but grows more gently with n: CB18
+[[45,1,5]] takes 1808 s against 3082 s. The results page has it as the
+"SAT backend" column.
+
 ### Results on the bundled protocols
 
 Input errors included; `--fqcv=table` (all four methods give the same

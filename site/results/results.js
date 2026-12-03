@@ -89,8 +89,8 @@
     { group: 'Verdict', key: 'cf_bugs', label: 'Control-flow bugs', kind: 'verdict', validity: true,
       get: r => r.invalid_paths === undefined ? null : r.invalid_paths,
       show: r => r.invalid_paths === undefined ? null : r.invalid_paths === 0 ? ['0', 'v-good']
-        : [`${r.invalid_paths} path${r.invalid_paths > 1 ? 's' : ''} (${count(r.invalid)} record${r.invalid > 1 ? 's' : ''})`, 'v-bad'],
-      def: 'Paths with a measurement record that satisfies none of Conditions 1–3 of Def. 3.9, with Condition 1 counting input errors as faults (r + s = t); Condition 2 must be forced by the guards. A decoding record may use any condition; an ending one applies no correction, so it needs Condition 3. The count in brackets is the records that fail.' },
+        : [`${r.invalid_paths} path${r.invalid_paths > 1 ? 's' : ''}` + (r.config === 'sat' || !r.invalid ? '' : ` (${count(r.invalid)} record${r.invalid > 1 ? 's' : ''})`), 'v-bad'],
+      def: 'Paths with a measurement record that satisfies none of Conditions 1–3 of Def. 3.9, with Condition 1 counting input errors as faults (r + s = t); Condition 2 must be forced by the guards. A decoding record may use any condition; an ending one applies no correction, so it needs Condition 3. The count in brackets is the records that fail. The SAT backend asks each condition of the whole path, as Algorithm 1 does, so a path whose records are settled by different conditions fails there; it counts no records.' },
     { group: 'Verdict', key: 'cf_bugs_strict', label: 'Control-flow bugs (no Cond 3 at decode)', kind: 'verdict', validity: true,
       get: r => r.invalid_paths_strict === undefined ? null : r.invalid_paths_strict,
       show: r => r.invalid_paths_strict === undefined ? null : r.invalid_paths_strict === 0 ? ['0', 'v-good']
