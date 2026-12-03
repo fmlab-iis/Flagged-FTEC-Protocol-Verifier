@@ -297,6 +297,9 @@
     if (!p) return;
     workspaces.set(p.name, { name: p.name, files: { ...p.files }, entry: p.entry, custom: false });
     save();
+    // select() first flushes the editor into the workspace, which would write
+    // the discarded edit straight back: there is no open file to flush now.
+    currentFile = null;
     select(p.name);
   }
 
