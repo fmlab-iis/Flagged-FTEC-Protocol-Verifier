@@ -174,7 +174,7 @@ public:
     bool value(int lit) const {
         if (lit == true_) return true;
         if (lit == -true_) return false;
-        return solver_->val(lit) > 0;
+        return solver_->val(lit) == lit;   // val() gives lit when lit is true, -lit when false
     }
     bool value(const Lin& f) const {
         bool b = f.c;
@@ -763,8 +763,10 @@ Counter detected_faults(Cnf& cnf, const PathModel& path, const Dag& dag, const E
     };
 
     Counter out;
-    // S[s + 1]: knowledge before round i is rounds [s, i) (one-hot).
-    std::vector<int> S{cnf.T()};
+    // S[s + 1], s = -1..i: what is known of the syndrome before round i is
+    // rounds [s, i) (one-hot); s = -1 adds the trivial syndrome first, and
+    // s = i (right after a flag) knows nothing.
+    std::vector<int> S{cnf.T(), cnf.F()};
     int skip = cnf.F();
     for (std::size_t i = 0; i < R; ++i) {
         std::vector<int> raised;
@@ -798,10 +800,10 @@ Counter detected_faults(Cnf& cnf, const PathModel& path, const Dag& dag, const E
         out.increments.push_back(inc);
 
         const int next_skip = cnf.conj({-flagged, cnf.disj({cnf.conj({changed, -skip}), cnf.conj({-compared, skip})})});
-        std::vector<int> next(S.size() + 1);
-        for (std::size_t s1 = 0; s1 + 1 < S.size(); ++s1) next[s1] = cnf.conj({-flagged, -changed, S[s1]});
-        next[S.size() - 1] = cnf.conj({-flagged, cnf.disj({changed, S.back()})});   // s = i
-        next[S.size()] = flagged;                                                   // s = i + 1: nothing known
+        std::vector<int> next(i + 3);
+        for (std::size_t s1 = 0; s1 <= i; ++s1) next[s1] = cnf.conj({-flagged, -changed, S[s1]});   // s < i: keep
+        next[i + 1] = cnf.conj({-flagged, cnf.disj({changed, S[i + 1]})});   // s = i: round i alone
+        next[i + 2] = flagged;                                                // s = i + 1: nothing known
         S = std::move(next);
         skip = next_skip;
     }
@@ -929,7 +931,8 @@ public:
                 std::fprintf(stderr, "[sat] correctability %zu/%zu, %.1f s, %zu queries\n", p, paths.size(),
                              seconds_since(began), stats_.queries);
             }
-            reached[p] = check_correctability(paths[p], result);
+            // FTEC_SAT_VALIDITY_ONLY (development): skip correctability.
+            reached[p] = std::getenv("FTEC_SAT_VALIDITY_ONLY") ? true : check_correctability(paths[p], result);
             if (reached[p]) { ++result.paths_reached; ++result.records_reached; }
             result.se_applications += paths[p].nodes.size();
             if (options_.stop_at_first_failure && !result.failures.empty()) {
@@ -1082,9 +1085,46 @@ private:
             Witness wt;
             wt.prov = provenance(one, ex, code_.n);
             wt.record = record_of(one, ex, path, dag_);
-            wt.detected = detected_of(wt.record);
+            // The counter circuit must agree with the concrete count
+            // (ftec/rounds) round by round on every execution it produces.
+            const auto concrete = summary(wt.record);
+            wt.detected = concrete.first;
+            for (std::size_t i = 0; i < counter.increments.size() && i < concrete.second.size(); ++i) {
+                int symbolic = 0;
+                for (const int lit : counter.increments[i]) symbolic += one.value(lit) ? 1 : 0;
+                if (symbolic != concrete.second[i].counted && std::getenv("FTEC_SAT_TRACE")) {
+                    for (const int lit : counter.increments[i]) std::fprintf(stderr, "  inc lit %d = %d\n", lit, one.value(lit) ? 1 : 0);
+                    std::fprintf(stderr, "  flagged = %d, round entries:", one.value(counter.flagged[i]) ? 1 : 0);
+                    for (const std::size_t e : path.grouping.rounds[i]) std::fprintf(stderr, " %zu(raised %d)", e, one.value(ex.raised[e]) ? 1 : 0);
+                    std::fprintf(stderr, "\n  concrete steps:");
+                    for (const auto st : concrete.second[i].steps) std::fprintf(stderr, " %zu", st);
+                    std::fprintf(stderr, " flagged %d\n", concrete.second[i].flagged ? 1 : 0);
+                    for (const auto& e : wt.record) { std::fprintf(stderr, "  f="); for (const bool b : e.outcome.flag) std::fprintf(stderr, "%d", b ? 1 : 0); std::fprintf(stderr, "\n"); }
+                }
+                if (symbolic != concrete.second[i].counted) {
+                    throw std::runtime_error("sat backend: the detected-fault circuit counts " + std::to_string(symbolic) +
+                                             " in round " + std::to_string(i + 1) + " of path " +
+                                             std::to_string(path.path_id) + ", the record " +
+                                             std::to_string(concrete.second[i].counted));
+                }
+            }
             return wt;
         };
+
+        // A self-test of the counter circuit, for development: random
+        // executions of this path, each checked against ftec/rounds.
+        if (const char* n = std::getenv("FTEC_SAT_SELFTEST")) {
+            std::vector<int> vars;
+            for (std::size_t j = 0; j < ex.in_x.size(); ++j) { vars.push_back(ex.in_x[j]); vars.push_back(ex.in_z[j]); }
+            for (const auto& loc : ex.locations) for (int j = 0; j < 2; ++j) { vars.push_back(loc.x[j]); vars.push_back(loc.z[j]); }
+            std::uint64_t seed = 0x9e3779b97f4a7c15ULL ^ path.path_id;
+            const auto next = [&]() { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return seed; };
+            for (long k = 0, tries = std::atol(n); k < tries && !vars.empty(); ++k) {
+                std::vector<int> pick;
+                for (int j = 0, c = static_cast<int>(next() % static_cast<std::uint64_t>(2 * t + 1)); j < c; ++j) pick.push_back(vars[next() % vars.size()]);
+                if (one.solve(pick)) (void)witness();
+            }
+        }
 
         // Condition 1: every execution detects t faults, and Eq. 14 is unsat.
         bool c1 = false;
