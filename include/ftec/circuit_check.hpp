@@ -60,7 +60,8 @@ struct CircuitIssue {
 [[nodiscard]] std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
                                                       const CircuitRef&               circuit,
                                                       const std::vector<std::string>& stabilizers,
-                                                      const std::vector<std::string>& logicals);
+                                                      const std::vector<std::string>& logicals,
+                                                      bool correctness = true);
 
 // Does the flag register see the data at all? True when every flag
 // measurement of an error-free run observes exactly the identity on the data
@@ -73,7 +74,11 @@ struct CircuitReport {
     std::vector<std::string> errors;     // the protocol is not valid
     std::vector<std::string> warnings;   // signs only
 };
-[[nodiscard]] CircuitReport check_circuits(const Dag& dag);
+// With `correctness` false, leave out the two semantic correctness checks
+// (what each syndrome bit observes, and how data errors pass through), for a
+// caller that checks them another way (the SAT backend's Eq. 18); the
+// structural ones (every syndrome bit measured, ...) stay.
+[[nodiscard]] CircuitReport check_circuits(const Dag& dag, bool correctness = true);
 
 // The logical operators of a code (X_1..X_k, Z_1..Z_k), via SPBDD. Creates
 // and destroys an SPBDD context, so call it while no other context is alive.

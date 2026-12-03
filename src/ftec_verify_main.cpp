@@ -1,6 +1,7 @@
 #include "ftec/dag.hpp"
 #include "ftec/circuit_check.hpp"
 #include "ftec/spbdd_backend.hpp"
+#include "ftec/sat_backend.hpp"
 #include "ftec/verify.hpp"
 #include "ftec/qasm.hpp"
 
@@ -64,7 +65,10 @@ std::string human_seconds(std::chrono::steady_clock::duration elapsed) {
 void usage(const char* argv0) {
     std::cerr
         << "usage: " << argv0 << " <protocol.fpdl> [options]\n"
-        << "  --fqcv=METHOD    how the final E1E2 query (two errors with the same\n"
+        << "  --backend=NAME   bdd (default): walk the decision tree with SPBDD sets of\n"
+        << "                   errors; sat: the SAT encodings of the paper (Sec. 4.1,\n"
+        << "                   Algorithm 1), one CaDiCaL query at a time, path by path\n"
+        << "  --fqcv=METHOD    bdd backend: how the final E1E2 query (two errors with the same\n"
         << "                   syndrome whose product is a logical operator) is\n"
         << "                   answered: bruteforce, table, image (default) or square\n"
         << "  --bound=N        fix the BMC bound instead of searching for one\n"
@@ -305,9 +309,9 @@ std::string chain_json(const ftec::Dag& dag, const std::vector<ftec::RecordEntry
 }
 
 void write_result_json(const std::filesystem::path& file, const ftec::Dag& dag,
-                       const ftec::VerifyResult& result, std::size_t limit) {
+                       const ftec::VerifyResult& result, std::size_t limit, bool sat = false) {
     std::ostringstream out;
-    out << "{\"tree\":" << tree_json(dag, limit);
+    out << "{\"backend\":\"" << (sat ? "sat" : "bdd") << "\",\"tree\":" << tree_json(dag, limit);
 
     // Every circuit, as a flat list of operations, to draw.
     out << ",\"circuits\":{";
@@ -396,6 +400,10 @@ void write_result_json(const std::filesystem::path& file, const ftec::Dag& dag,
         for (std::size_t i = 0; i < v.split.size(); ++i) out << (i ? "," : "") << provenance_json(v.split[i]);
         out << ']';
         if (v.heavy) out << ",\"heavy\":" << provenance_json(*v.heavy);
+        // The SAT backend settles whole paths, so Cond 1 and Cond 3 may fail
+        // on records of their own.
+        if (!v.record1.empty()) out << ",\"record1\":" << record_json(v.record1);
+        if (!v.record3.empty()) out << ",\"record3\":" << record_json(v.record3);
         out << '}';
     }
     out << ']';
@@ -433,11 +441,21 @@ int main(int argc, char** argv) {
     std::optional<std::filesystem::path> json_out;
     bool                       skip_circuit_check = false;
     bool                       by_path = false;
+    bool                       use_sat = false;
     ftec::VerifyOptions        options;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
-        if (arg.rfind("--fqcv=", 0) == 0) {
+        if (arg.rfind("--backend=", 0) == 0) {
+            const std::string name = arg.substr(10);
+            if (name == "sat") use_sat = true;
+            else if (name == "bdd" || name == "spbdd") use_sat = false;
+            else {
+                std::cerr << "error: unknown backend '" << name << "' (bdd or sat)\n";
+                usage(argv[0]);
+                return 2;
+            }
+        } else if (arg.rfind("--fqcv=", 0) == 0) {
             spbdd_options.fqcv = arg.substr(7);
             if (!ftec::is_spbdd_fqcv_method(spbdd_options.fqcv)) {
                 std::cerr << "error: unknown fqcv method '" << spbdd_options.fqcv << "'\n";
@@ -487,6 +505,7 @@ int main(int argc, char** argv) {
 
     const auto started = std::chrono::steady_clock::now();
     ftec::BackendPtr backend;
+    ftec::SatStatistics sat_stats;
     try {
         const auto expansion = expand(source, bound, max_paths);
         const auto dag = ftec::build_dag(expansion.result, source.parent_path());
@@ -499,6 +518,7 @@ int main(int argc, char** argv) {
                 const std::string extra = backend->statistics();
                 if (!extra.empty()) std::cout << "\n" << extra << "\n";
             }
+            if (use_sat) std::cout << "\n" << sat_stats.to_string() << "\n";
             std::cout << "\nexpansion       : " << human_seconds(expanded_at - started) << "\n"
                       << "traversal       : " << human_seconds(traversal) << "\n"
                       << "total runtime   : "
@@ -519,7 +539,14 @@ int main(int argc, char** argv) {
         std::chrono::steady_clock::duration circuit_check_time{};
         if (!skip_circuit_check) {
             const auto check_started = std::chrono::steady_clock::now();
-            const auto report = ftec::check_circuits(dag);
+            auto report = ftec::check_circuits(dag, !use_sat);
+            if (use_sat) {
+                // Correctness the SAT way (Eq. 18); determinism and the
+                // structural checks stay with the Pauli propagation above.
+                for (auto& problem : ftec::sat_circuit_correctness(dag, sat_stats)) {
+                    report.errors.push_back(std::move(problem));
+                }
+            }
             circuit_check_time = std::chrono::steady_clock::now() - check_started;
             // One line for tools: the cost of circuit validity on its own.
             std::cout << "circuit check   : "
@@ -541,16 +568,24 @@ int main(int argc, char** argv) {
             }
         }
 
-        backend = ftec::make_spbdd_backend(spbdd_options);
-
         const auto traversal_started = std::chrono::steady_clock::now();
-        const auto result = ftec::verify(dag, *backend, options);
+        ftec::VerifyResult result;
+        if (use_sat) {
+            ftec::SatOptions sat_options;
+            sat_options.input_errors = spbdd_options.input_errors;
+            result = ftec::verify_sat(dag, options, sat_options, sat_stats);
+        } else {
+            backend = ftec::make_spbdd_backend(spbdd_options);
+            result = ftec::verify(dag, *backend, options);
+        }
         const auto traversal = std::chrono::steady_clock::now() - traversal_started;
 
         std::cout << "protocol        : " << result.protocol << "\n"
                   << "code            : [[" << dag.code.n << ',' << dag.code.k << ','
                   << dag.code.d << "]], tau = " << result.tau << "\n"
-                  << "fqcv method     : " << spbdd_options.fqcv << "\n"
+                  << "backend         : " << (use_sat ? "sat (CaDiCaL, path by path)" : "bdd (SPBDD)") << "\n";
+        if (!use_sat) std::cout << "fqcv method     : " << spbdd_options.fqcv << "\n";
+        std::cout
                   << "input errors    : " << (spbdd_options.input_errors ? "r + s <= tau" : "none (r = 0)")
                   << "\n"
                   << "paths reached   : " << result.paths_reached << " of " << dag.path_count
@@ -583,15 +618,16 @@ int main(int argc, char** argv) {
 
         if (result.validity_checked) {
             std::cout << "\nprotocol validity\n"
-                      << "terminal records: Cond 1 " << result.by_condition[0] << ", Cond 2 "
+                      << (use_sat ? "terminal paths  : Cond 1 " : "terminal records: Cond 1 ") << result.by_condition[0] << ", Cond 2 "
                       << result.by_condition[1] << ", Cond 3 " << result.by_condition[2] << "\n";
             if (result.control_flow_valid()) {
                 std::cout << "control-flow bugs: 0 path(s)\n";
             } else {
                 std::set<std::size_t> paths;
                 for (const auto& v : result.validity_failures) paths.insert(v.path_id);
-                std::cout << "control-flow bugs: " << paths.size() << " path(s), "
-                          << result.invalid_records << " terminal record(s)\n";
+                std::cout << "control-flow bugs: " << paths.size() << " path(s)";
+                if (!use_sat) std::cout << ", " << result.invalid_records << " terminal record(s)";
+                std::cout << "\n";
                 std::set<std::size_t> shown;
                 for (const auto& v : result.validity_failures) {
                     if (!shown.insert(v.path_id).second) continue;   // one per path
@@ -601,11 +637,16 @@ int main(int argc, char** argv) {
                     for (std::size_t i = 0; i < v.split.size(); ++i) {
                         print_provenance("Cond 1 error " + std::to_string(i + 1), v.split[i], v.record);
                     }
-                    if (v.heavy) print_provenance("Cond 3 error", *v.heavy, v.record);
+                    if (v.heavy) print_provenance("Cond 3 error", *v.heavy, v.record3.empty() ? v.record : v.record3);
+                    if (!v.record1.empty()) {   // SAT: Cond 1 fails on a record of its own
+                        const std::string r1 = ftec::PathFailure{0, {}, v.record1, {}, {}}.record_string();
+                        if (r1 != v.record_string()) std::cout << "        (Cond 1 fails on record " << r1 << ")\n";
+                    }
                 }
             }
             if (by_path) {
-                std::cout << "by path (records satisfying each condition; a record may satisfy several):\n";
+                std::cout << (use_sat ? "by path (1 = the path satisfies the condition):\n"
+                                      : "by path (records satisfying each condition; a record may satisfy several):\n");
                 for (const auto& p : result.by_path) {
                     ftec::PathFailure f{p.path_id, p.terminal_action, p.example, {}, {}};
                     std::cout << "  path " << p.path_id << "  " << p.terminal_action << "  records " << p.records
@@ -648,7 +689,7 @@ int main(int argc, char** argv) {
             std::cout << "\nFTEC            : "
                       << (result.clean() && result.valid() ? "accepted" : "rejected") << "\n";
         }
-        if (json_out) write_result_json(*json_out, dag, result, 1000);
+        if (json_out) write_result_json(*json_out, dag, result, 1000, use_sat);
         report_cost(traversal);
         return 0;
     } catch (const std::exception& error) {

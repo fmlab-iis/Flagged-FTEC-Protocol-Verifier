@@ -169,7 +169,8 @@ cd flag-protocol-verifier</code></pre>
       <div class="table-scroll"><table>
         <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>--fqcv=METHOD</code></td><td><code>image</code></td><td>How the final E1E2 query is answered: <code>bruteforce</code>, <code>table</code>, <code>image</code> or <code>square</code>. All four give the same verdict.</td></tr>
+          <tr><td><code>--backend=NAME</code></td><td><code>bdd</code></td><td><code>bdd</code>: walk the decision tree with SPBDD sets of errors, record by record. <code>sat</code>: the paper’s SAT encodings (Sec. 4.1), checked path by path as Algorithm 1 does, with CaDiCaL (see <a href="#sat">The SAT backend</a>).</td></tr>
+          <tr><td><code>--fqcv=METHOD</code></td><td><code>image</code></td><td>BDD backend: how the final E1E2 query is answered: <code>bruteforce</code>, <code>table</code>, <code>image</code> or <code>square</code>. All four give the same verdict.</td></tr>
           <tr><td><code>--bound=N</code></td><td>searched</td><td>Fix the bounded-model-checking bound. Without it, the bound doubles from 16 until the symbolic expansion is complete.</td></tr>
           <tr><td><code>--max-paths=N</code></td><td><code>5000</code></td><td>Give up past this many symbolic paths.</td></tr>
           <tr><td><code>--first</code></td><td>off</td><td>Stop at the first failure: an unprotected record, or a record no condition of Def. 3.9 can settle. Circuit validity already stops the run before the walk; flag bugs, and control-flow bugs that turn on whether Condition 2 is forced, need the whole walk and are not reported after an early stop.</td></tr>
@@ -211,6 +212,20 @@ cd flag-protocol-verifier</code></pre>
         </tbody>
       </table></div>
       <p>The query is cheap; propagation is not. On the generated CB18 protocols below, the final query takes about half a percent of the run.</p>
+      <h3 id="sat">The SAT backend</h3>
+      <p><code>--backend=sat</code> (or “SAT (CaDiCaL)” in the playground) replaces the walk with the SAT encodings of Sec. 4.1 of the paper. For each terminating path it creates the fault assignment: two variables per data qubit for the input error and four per two-qubit gate for the fault after it, with activity variables and cardinality constraints for the weights (Eqs. 9, 10). Pauli labels are propagated symbolically, as XORs of fault variables, so the measured flips, the residual error and the record are XOR forms; the path constraint is the branch guards with those flips substituted. Each check is then one CaDiCaL query, holding when it is unsatisfiable:</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Check</th><th>Query</th></tr></thead>
+        <tbody>
+          <tr><td>Circuit correctness</td><td>Eq. 18: an input error that a syndrome bit misreads, or that leaves the circuit changed beyond a stabilizer. Determinism stays with the Pauli propagation above.</td></tr>
+          <tr><td>Correctability</td><td>Eq. 11: two executions with the same record and at most <i>t</i> faults each whose residual errors differ by a logical operator.</td></tr>
+          <tr><td>Condition 1</td><td>An execution that detects fewer than <i>t</i> faults, or Eq. 14: two with the same record and different ideal syndromes.</td></tr>
+          <tr><td>Condition 2</td><td>For the largest <i>m</i> &lt; <i>t</i> that bounds the faults detected before the last <i>t</i> − <i>m</i> + 1 rounds: an execution whose last rounds are not full, unflagged and identical.</td></tr>
+          <tr><td>Condition 3</td><td>Eqs. 15, 16: for some <i>s</i>, an execution with <i>s</i> faults and input weight at most <i>t</i> − <i>s</i> whose residual error is heavier than <i>s</i>.</td></tr>
+          <tr><td>Flag condition</td><td>Eq. 17, for the circuits of a Condition 2 suffix.</td></tr>
+        </tbody>
+      </table></div>
+      <p>As in Algorithm 1, a condition must hold for the whole path, where the BDD backend asks it of each record. A path whose records are each settled by some condition, but not all by the same one, is a control-flow bug here: on Bha23 [[7,1,3]] fig5 the SAT backend reports the six paths the paper reports. The second execution of Eqs. 11 and 14 is written as the first plus a difference <i>D</i>, so that “the same record” becomes “<i>D</i> leaves no mark on it”; the formula is unchanged, but the solver proves it much faster. Every counterexample is read off the solver’s model, with one record per failing condition.</p>
     </div>
   </div>
 </section>

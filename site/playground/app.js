@@ -359,7 +359,8 @@
     flushEditor();
     const ws = workspaces.get(current);
     if (!ws || !ws.entry) return;
-    const args = ['ftec-verify', '/w/' + ws.entry, '--fqcv=' + $('fqcv').value];
+    const sat = $('backend').value === 'sat';
+    const args = ['ftec-verify', '/w/' + ws.entry, sat ? '--backend=sat' : '--fqcv=' + $('fqcv').value];
     if ($('first').checked) args.push('--first');
     treeRun = $('tree').checked;
     treeOut = [];
@@ -593,29 +594,39 @@
       detail.innerHTML = html.join('');
       faultCircuits(detail, item.record, ws);
     } else if (kind === 'v') {
+      // The BDD backend settles records, so one record fails every condition;
+      // the SAT backend settles whole paths (Algorithm 1), and each condition
+      // fails on an execution of its own, with its own record.
+      const sat = cex.backend === 'sat';
+      const r1 = item.record1 || item.record, r3 = item.record3 || item.record;
       const ws = [];
       (item.split || []).forEach((w, i) => ws.push([w, `C1-${i + 1}`, i ? 'w2' : 'w1']));
       if (item.heavy) ws.push([item.heavy, 'C3', 'w0']);
-      showTreeFor(item, `Path ${item.path}: a record no condition settles`, ws);
+      showTreeFor(item, sat ? `Path ${item.path}: a path no condition settles` : `Path ${item.path}: a record no condition settles`, ws);
       const rounds = (item.rounds || []).map((r, i) =>
         `<tr><td>round ${i + 1}</td><td>${r.steps.map(s => `m<sub>${s}</sub>`).join(' ')}</td><td>${r.flagged ? 'flag raised' : ''}</td><td>${r.counted ? `+${r.counted}` : '0'}</td></tr>`).join('');
+      const sameRecord = recordHtml(r1) === recordHtml(r3);
       html.push(`<h3>Control-flow bug on path ${item.path} (${esc(item.action)})</h3>`,
-        `<p>This record reaches the terminal, but it satisfies none of the three conditions of Def. 3.9, so the protocol cannot know it has seen enough to stop here.</p>`,
-        `<p class="record">Record: ${recordHtml(item.record)}</p>`,
+        sat
+          ? `<p>Every execution that ends at this terminal is checked against the three conditions of Def. 3.9 at once (Algorithm 1), and none of them holds for the whole path, so the protocol cannot know it has seen enough to stop here. Each condition below fails on an execution of its own.</p>`
+          : `<p>This record reaches the terminal, but it satisfies none of the three conditions of Def. 3.9, so the protocol cannot know it has seen enough to stop here.</p>`,
+        !sat || sameRecord ? `<p class="record">Record: ${recordHtml(item.record)}</p>` : '',
         `<div class="cond" id="cond-1"><h4>Condition 1 fails</h4><p>${subs(item.why1)}</p>`,
+        sat && !sameRecord && item.record1 ? `<p class="record">Record: ${recordHtml(r1)}</p>` : '',
         rounds ? `<p class="muted">Faults this record detects (input errors counted): ${item.detected} (t = ${item.t}).</p><table class="rounds"><tr><th></th><th>outcomes</th><th></th><th>faults detected</th></tr>${rounds}</table>` : '',
-        (item.split || []).map((w, i) => provenanceHtml(`Error ${i + 1} with r + s = t`, w, item.record, i ? 'w2' : 'w1')).join(''),
+        (item.split || []).map((w, i) => provenanceHtml(sat ? `Execution ${i + 1} (r + s ≤ t)` : `Error ${i + 1} with r + s = t`, w, r1, i ? 'w2' : 'w1')).join(''),
         `</div><div class="cond" id="cond-2"><h4>Condition 2 fails</h4><p>${subs(item.why2)}</p></div>`,
         `<div class="cond" id="cond-3"><h4>Condition 3 fails</h4><p>${subs(item.why3)}</p>`,
-        item.heavy ? provenanceHtml('The error', item.heavy, item.record, 'w0') : '', `</div>`);
+        sat && !sameRecord && item.record3 ? `<p class="record">Record: ${recordHtml(r3)}</p>` : '',
+        item.heavy ? provenanceHtml('The error', item.heavy, r3, 'w0') : '', `</div>`);
       detail.innerHTML = html.join('');
       // A figure for Condition 1 and one for Condition 3 (Condition 2 is about
       // the record's shape, which the rounds table and the tree already show).
-      const split = (item.split || []).map((w, i) => [w, `error ${i + 1}`, i ? 'w2' : 'w1']);
-      recordFigure($('cond-1'), item.record, split.length
+      const split = (item.split || []).map((w, i) => [w, `${sat ? 'execution' : 'error'} ${i + 1}`, i ? 'w2' : 'w1']);
+      if (r1 && r1.length) recordFigure($('cond-1'), r1, split.length
         ? 'Condition 1: two executions behind this record whose errors a generator tells apart'
         : `Condition 1: the record, circuit by circuit, with what each measured (${item.detected} fault${item.detected === 1 ? '' : 's'} detected, t = ${item.t})`, split);
-      if (item.heavy) recordFigure($('cond-3'), item.record, 'Condition 3: an execution behind this record that leaves too heavy an error', [[item.heavy, 'C3', 'w0']]);
+      if (item.heavy) recordFigure($('cond-3'), r3, 'Condition 3: an execution behind this record that leaves too heavy an error', [[item.heavy, 'C3', 'w0']]);
     } else {
       const circuit = cex.circuits[item.se];
       const w = item.witness;
@@ -803,6 +814,10 @@ h syn; m[3] = measure syn;
   entrySel.addEventListener('change', () => { workspaces.get(current).entry = entrySel.value; save(); });
   runBtn.addEventListener('click', run);
   stopBtn.addEventListener('click', stop);
+  // The E1E2 method belongs to the BDD backend; the SAT backend has no such step.
+  const syncBackend = () => { $('fqcv').disabled = $('backend').value === 'sat'; };
+  $('backend').addEventListener('change', syncBackend);
+  syncBackend();
 
   spawnWorker();
 

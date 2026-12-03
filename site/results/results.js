@@ -9,6 +9,7 @@
     { id: 'image', label: 'image' },
     { id: 'square', label: 'square' },
     { id: 'bruteforce', label: 'bruteforce' },
+    { id: 'sat', label: 'SAT backend' },
   ];
   const DEFAULT_COLS = ['circuit@table', 'control@table', 'correctable@table', 'total_s@table'];
   // Past this many columns the table keeps every cell on one line and scrolls
@@ -105,6 +106,8 @@
     { group: 'Size', key: 'records', label: 'Terminal records', kind: 'count', get: r => num(r.records), def: 'Distinct measurement records reaching a terminal.' },
     { group: 'Size', key: 'circuits', label: 'Circuits run', kind: 'count', get: r => num(r.circuits), def: 'Extraction circuits actually simulated.' },
     { group: 'Size', key: 'cond2', label: 'Records by Condition 2', kind: 'count', validity: true, get: r => num(r.cond2), def: 'Decoding records that Condition 1 does not settle and Condition 2 does.' },
+    { group: 'Size', key: 'sat_queries', label: 'SAT queries', kind: 'count', get: r => num(r.sat_queries), def: 'SAT backend: CaDiCaL calls, over every terminating path (correctability, Conditions 1–3, the flag condition, circuit correctness).' },
+    { group: 'Size', key: 'sat_max_clauses', label: 'Largest SAT formula', kind: 'count', get: r => num(r.sat_max_clauses), def: 'SAT backend: clauses in the largest formula solved.', fmt: big },
     { group: 'Size', key: 'fqcv_setsize_max', label: 'Largest error set', kind: 'count', get: r => num(r.fqcv_setsize_max), def: 'Elements of the largest set given to the E1E2 query.', fmt: big },
   ];
   // Columns follow the order of the checks: circuit validity, then protocol

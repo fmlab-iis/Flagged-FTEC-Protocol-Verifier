@@ -28,6 +28,13 @@ All Pauli-set representation and arithmetic is done by
 [SPBDD](https://github.com/fmlab-iis/spbdd), a library that represents sets of
 multi-qubit Pauli operators as BuDDy BDDs.
 
+Two backends answer correctability and protocol validity. The default, `bdd`,
+walks the decision tree with SPBDD sets of errors, one measurement record at a
+time. `--backend=sat` uses the SAT encodings of the paper (Sec. 4.1) and
+checks every terminating path as Algorithm 1 does, one
+[CaDiCaL](https://github.com/arminbiere/cadical) query at a time; see
+[The SAT backend](#4-the-sat-backend).
+
 **Website and browser playground:** <https://jtsai1120.github.io/flag-protocol-verifier/>
 
 ```
@@ -47,7 +54,7 @@ multi-qubit Pauli operators as BuDDy BDDs.
 You need `g++` (C++20), `make` and `git`.
 
 ```bash
-make          # fetch SPBDD → build libspbdd.a → build build/ftec-verify
+make          # fetch SPBDD and CaDiCaL → build both → build build/ftec-verify
 make check    # also build and run the tests
 ```
 
@@ -62,7 +69,10 @@ What `make` does:
    third_party/spbdd/lib/libspbdd.a
    third_party/spbdd/include/spbdd/{spbdd,code,context,pset}.hpp, bdd.h
    ```
-4. Links the verifier against that archive alone.
+4. Fetches CaDiCaL (MIT) into `third_party/cadical-src`, pinned to
+   `CADICAL_REF` (rel-3.1.0), and compiles its library sources straight into
+   `third_party/cadical/lib/libcadical.a` (no configure step).
+5. Links the verifier against those two archives.
 
 | Command | Purpose |
 |---|---|
@@ -83,7 +93,8 @@ What `make` does:
 
 | Option | Default | Description |
 |---|---|---|
-| `--fqcv=METHOD` | `image` | How the final E1E2 query is answered: `bruteforce`, `table`, `image` or `square` (see below) |
+| `--backend=NAME` | `bdd` | `bdd`: SPBDD sets of errors along the decision tree; `sat`: the paper's SAT encodings, path by path, with CaDiCaL (see [The SAT backend](#4-the-sat-backend)) |
+| `--fqcv=METHOD` | `image` | BDD backend: how the final E1E2 query is answered: `bruteforce`, `table`, `image` or `square` (see below) |
 | `--bound=N` | searched | Fix the BMC bound; without it the bound doubles from 16 until the expansion is complete (up to 65536) |
 | `--max-paths=N` | `5000` | Give up past this many symbolic paths |
 | `--first` | off | Stop at the first failure: an unprotected record, or a record no condition of Def. 3.9 can settle. Circuit validity already stops the run before the walk; flag bugs, and control-flow bugs that turn on whether Condition 2 is forced, need the whole walk and are not reported after an early stop |
@@ -301,6 +312,54 @@ Each bug is reported with a counterexample: two residual errors the record
 cannot tell apart, an error heavier than its faults allow, or the faults that
 break the flag condition.
 
+### 4. The SAT backend
+
+`--backend=sat` (`src/ftec/sat_backend.cpp`) follows Sec. 4.1 of the paper
+literally. For every terminating path π it builds the fault assignment
+F = (F_in, F_circ): two variables per data qubit for the input error and four
+per two-qubit gate for the fault after it (Eqs. 9, 10), with activity
+variables and totalizer cardinality constraints for wt(F_in) and wt(F_circ).
+Every Pauli label is propagated symbolically through the circuits of π (the
+rules of Fig. 1 and Fig. 7); a label is an XOR of fault variables, so the
+measured flips, the residual W_π(F) and the record ρ_π(F) are XOR forms. The
+path constraint φ_π(F) is the branch guards of π with those flips substituted
+(as read: a `-[...]` row is inverted), over the same term grammar as the BDD
+walk (`id_N.s`, `push`, `{...}`, ...).
+
+| Check | Query (unsat = holds) |
+|---|---|
+| Circuit correctness (Eq. 18) | per circuit, no faults: some syndrome bit differs from E_in·g_i, or E_out·E_in ∉ S. Determinism stays with the Pauli propagation of [Circuit validity](#1-circuit-validity) |
+| Correctability (Eq. 11) | two executions with the same record, wt ≤ t each, W1·W2 ∈ N(S)∖S (Eqs. 12, 13); tried at budget t, then at 0..t to report the fewest faults |
+| Condition 1 | every execution detects t faults (the round counter below, as a circuit), and φ_CF1 (Eq. 14): the same record, different ideal syndromes |
+| Condition 2 | some m < t, largest first: every execution detects at least m faults before the last t − m + 1 rounds, one detects exactly m, and the guards force those rounds to be full, unflagged and identical |
+| Condition 3 | for each s ≤ t, no execution with wt(F_in) ≤ t − s and wt(F_circ) = s leaves wt_min(W) > s (Eqs. 15, 16); wt_min(W) > s is one clause per syndrome of a weight-≤ s Pauli, over generators and logicals |
+| Flag condition (Eq. 17) | per circuit of a Condition 2 suffix and T = t − m: a flag without faults, or 1 ≤ k ≤ T faults, no input error, no flag and wt_min > k |
+
+A path passes when Condition 1, 2 or 3 holds for the whole path (an `end()`
+path: Condition 3); the flag check runs for every path that satisfies
+Condition 2. This is per path, where the BDD backend is per record, so the SAT
+backend can report more control-flow bugs: a path whose records each satisfy
+some condition, but not all the same one, fails. On Bha23 [[7,1,3]] fig5 it
+reports the six paths that the paper and the other tool report (0, 1, 4, 7,
+10, 13), each with a record only Condition 3 settles; on Bha23 [[5,1,3]] it
+reports 8 paths, the BDD backend's count under `--decode-needs-cond12`.
+
+The detected-fault count is the one of [Protocol validity](#3-protocol-validity)
+built as a circuit over the flips: the start of what is known of the syndrome
+is a one-hot choice among the earlier rounds, whether a round can be compared
+and whether it disagrees are XOR forms fixed by GF(2) elimination for each
+choice, and a flagged round adds its raised flags.
+
+The second execution of Eqs. 11 and 14 is written F2 = F1 ⊕ D: every label
+is linear, so ρ(F2) = ρ(F1) ⊕ ρ(D) and W1·W2 = W(D). Equal records become
+ρ(D) = 0, and the guards need only F1, since F2 reads the same record. The
+formula is the same, but CaDiCaL proves it far faster this way (no XOR
+reasoning ties two executions together). Counterexamples are read off the
+model: an input error, the faults (circuit, gate, qubits, Pauli) and the
+record, each condition with a record of its own (`record1`, `record3` in
+`--json-out`). A forward Pauli-frame simulation reproduces every one on the
+distance-3 protocols.
+
 ### Results on the bundled protocols
 
 Input errors included; `--fqcv=table` (all four methods give the same
@@ -411,7 +470,8 @@ that each of its examples prints the same as when compiled with g++.
 Makefile
 include/fpdl/parser.hpp      FPDL front end
 include/ftec/                verifier core: qasm, dag (path trie), verify (walk),
-                             backend (interface), spbdd_backend
+                             backend (interface), spbdd_backend, rounds (detected
+                             faults), sat_backend (Sec. 4.1, CaDiCaL)
 src/                         implementations; ftec_verify_main.cpp is the CLI
 tests/                       parser, qasm and fqcv tests, expected.txt
 tools/bench_fqcv.py          batch measurements

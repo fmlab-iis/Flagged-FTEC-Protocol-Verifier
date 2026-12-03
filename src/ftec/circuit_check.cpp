@@ -276,7 +276,8 @@ std::string CircuitIssue::to_string() const {
 std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
                                         const CircuitRef&               circuit,
                                         const std::vector<std::string>& stabilizers,
-                                        const std::vector<std::string>& logicals) {
+                                        const std::vector<std::string>& logicals,
+                                        bool                            correctness) {
     std::vector<CircuitIssue> issues;
     const auto add = [&](CircuitIssue::Kind k, std::size_t line, std::string msg) {
         issues.push_back(CircuitIssue{k, line, std::move(msg)});
@@ -314,7 +315,7 @@ std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
             continue;
         }
         const std::string on_data = at_start->letters(0, qs.data);
-        if (is_syndrome && in.target.index < circuit.measures.size() &&
+        if (correctness && is_syndrome && in.target.index < circuit.measures.size() &&
             on_data != circuit.measures[in.target.index]) {
             add(K::Correctness, in.line,
                 label + " measures " + on_data + ", but g: declares " + circuit.measures[in.target.index]);
@@ -345,7 +346,7 @@ std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
     }
 
     // Data errors pass through as E' ~ E.
-    for (std::size_t j = 0; j < qs.data; ++j) {
+    for (std::size_t j = 0; correctness && j < qs.data; ++j) {
         for (const char c : {'X', 'Z'}) {
             Pauli e = Pauli::single(qs.total, j, c);
             for (const auto& in : program.instructions) {
@@ -415,7 +416,7 @@ std::vector<std::string> logical_operators(const fpdl::CodeSpec& code) {
     return out;
 }
 
-CircuitReport check_circuits(const Dag& dag) {
+CircuitReport check_circuits(const Dag& dag, bool correctness) {
     const auto logicals = logical_operators(dag.code);
     CircuitReport report;
     std::set<std::string>    seen;
@@ -433,7 +434,7 @@ CircuitReport check_circuits(const Dag& dag) {
         const std::string where = c.se_name + " (" + c.qasm.filename().string() + ")";
         try {
             const auto program = parse_qasm_file(c.qasm);
-            for (const auto& problem : check_circuit(program, c, dag.code.generators, logicals)) {
+            for (const auto& problem : check_circuit(program, c, dag.code.generators, logicals, correctness)) {
                 // Def. 3.2 / Thm. 3.4 keep signs: an error-free run reads 0
                 // on every ancilla and leaves every logical with its sign.
                 report.errors.push_back(where + ", " + problem.to_string());

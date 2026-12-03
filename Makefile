@@ -1,6 +1,6 @@
 # Flag protocol verifier, on top of SPBDD (https://github.com/fmlab-iis/spbdd).
 #
-#   make            fetch and build SPBDD, then build ftec-verify
+#   make            fetch and build SPBDD and CaDiCaL, then build ftec-verify
 #   make check      also build and run the tests
 #   make site       build the website's WebAssembly playground (needs Emscripten)
 #   make check-spbdd-playground  check the (unpublished) SPBDD playground's
@@ -27,23 +27,34 @@ SPBDD_REF  ?= 672a9a01968af6e2befc4b585f0f6926af5f221e
 # What SPBDD itself is compiled with (BuDDy's C files use SPBDD's own flags).
 SPBDD_CXXFLAGS ?= -std=c++17 -O3 -DNDEBUG
 
+# CaDiCaL, the SAT solver of the SAT backend (--backend=sat), is fetched at
+# CADICAL_REF and its library sources compiled straight into
+# third_party/cadical/lib/libcadical.a (no configure step: -DNBUILD).
+CADICAL_REPO ?= https://github.com/arminbiere/cadical.git
+CADICAL_REF  ?= 6b3d70b9ce00ecbce3f829bab76d185f0e92618c
+CADICAL_CXXFLAGS ?= -std=c++17 -O3 -DNDEBUG -DNBUILD -DNTRACING -DNCONTRACTS
+
 THIRD_PARTY := third_party
 SPBDD_SRC   ?= $(THIRD_PARTY)/spbdd-src
 SPBDD_DIR   := $(THIRD_PARTY)/spbdd
 SPBDD_LIB   := $(SPBDD_DIR)/lib/libspbdd.a
 SPBDD_STAMP := $(SPBDD_DIR)/.stamp
+CADICAL_SRC := $(THIRD_PARTY)/cadical-src
+CADICAL_DIR := $(THIRD_PARTY)/cadical
+CADICAL_LIB := $(CADICAL_DIR)/lib/libcadical.a
 
 BUILD := build
 BIN   := $(BUILD)/ftec-verify
 
 CORE_SRC := src/fpdl/parser.cpp src/ftec/qasm.cpp src/ftec/dag.cpp src/ftec/verify.cpp \
-            src/ftec/spbdd_backend.cpp src/ftec/circuit_check.cpp
+            src/ftec/spbdd_backend.cpp src/ftec/circuit_check.cpp src/ftec/rounds.cpp \
+            src/ftec/sat_backend.cpp
 CORE_OBJ := $(CORE_SRC:src/%.cpp=$(BUILD)/obj/%.o)
 MAIN_OBJ := $(BUILD)/obj/ftec_verify_main.o
 TESTS    := $(BUILD)/parser_tests $(BUILD)/qasm_tests $(BUILD)/circuit_check_tests $(BUILD)/fqcv_tests
 
-CPPFLAGS := -Iinclude -I$(SPBDD_DIR)/include -MMD -MP
-LDLIBS   := $(SPBDD_LIB) -lm
+CPPFLAGS := -Iinclude -I$(SPBDD_DIR)/include -I$(CADICAL_DIR)/include -MMD -MP
+LDLIBS   := $(SPBDD_LIB) $(CADICAL_LIB) -lm
 
 .PHONY: all spbdd check site check-spbdd-playground clean distclean
 .DELETE_ON_ERROR:
@@ -74,13 +85,34 @@ $(SPBDD_STAMP): $(if $(filter $(THIRD_PARTY)/spbdd-src,$(SPBDD_SRC)),$(THIRD_PAR
 
 $(SPBDD_LIB): $(SPBDD_STAMP)
 
+# --- CaDiCaL: fetch, compile the library sources -------------------------------
+
+$(CADICAL_SRC)/.git/HEAD:
+	@mkdir -p $(THIRD_PARTY)
+	rm -rf $(CADICAL_SRC)
+	git init -q $(CADICAL_SRC)
+	git -C $(CADICAL_SRC) fetch -q --depth 1 $(CADICAL_REPO) $(CADICAL_REF)
+	git -C $(CADICAL_SRC) checkout -q FETCH_HEAD
+
+$(CADICAL_LIB): $(CADICAL_SRC)/.git/HEAD
+	rm -rf $(CADICAL_DIR) && mkdir -p $(CADICAL_DIR)/obj $(CADICAL_DIR)/lib $(CADICAL_DIR)/include
+	for f in $$(ls $(CADICAL_SRC)/src/*.cpp | grep -v -e '/cadical.cpp$$' -e '/mobical.cpp$$'); do \
+	    $(CXX) $(CADICAL_CXXFLAGS) -c $$f -o $(CADICAL_DIR)/obj/$$(basename $$f .cpp).o || exit 1; \
+	done
+	for f in $(CADICAL_SRC)/src/*.c; do \
+	    $(CC) -O3 -DNDEBUG -c $$f -o $(CADICAL_DIR)/obj/$$(basename $$f .c).o || exit 1; \
+	done
+	ar rcs $@ $(CADICAL_DIR)/obj/*.o
+	cp $(CADICAL_SRC)/src/cadical.hpp $(CADICAL_DIR)/include/
+	rm -rf $(CADICAL_DIR)/obj
+
 # --- the verifier -------------------------------------------------------------
 
-$(BUILD)/obj/%.o: src/%.cpp $(SPBDD_STAMP)
+$(BUILD)/obj/%.o: src/%.cpp $(SPBDD_STAMP) $(CADICAL_LIB)
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-$(BUILD)/obj/tests/%.o: tests/%.cpp $(SPBDD_STAMP)
+$(BUILD)/obj/tests/%.o: tests/%.cpp $(SPBDD_STAMP) $(CADICAL_LIB)
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
@@ -114,8 +146,8 @@ check: $(BIN) $(TESTS)
 	$(BUILD)/fqcv_tests tests/expected.txt $(FPDL_D3)
 
 # The website's WebAssembly builds (needs Emscripten); see web/Makefile.
-site: $(SPBDD_STAMP)
-	$(MAKE) -f web/Makefile SPBDD_SRC=$(SPBDD_SRC)
+site: $(SPBDD_STAMP) $(CADICAL_SRC)/.git/HEAD
+	$(MAKE) -f web/Makefile SPBDD_SRC=$(SPBDD_SRC) CADICAL_SRC=$(CADICAL_SRC)
 
 # The SPBDD playground (web/spbdd-playground/, not published for now): every
 # example, built natively with g++ and run by the

@@ -65,6 +65,9 @@ struct ValidityFailure {
     std::vector<RoundSummary> rounds;
     std::vector<Provenance>  split;           // Cond 1: two errors with r + s = t a generator tells apart
     std::optional<Provenance> heavy;          // Cond 3: an error too far from the code space
+    // The SAT backend settles paths, not records, so each condition fails on
+    // a record of its own: the one behind why1 and the one behind why3.
+    std::vector<RecordEntry> record1, record3;
 
     [[nodiscard]] std::string record_string() const;
 };

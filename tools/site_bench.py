@@ -51,6 +51,9 @@ def extra_fields(text: str) -> dict:
         row["circuit_peak_bytes"] = int(float(m.group(5)) * bench.UNIT_BYTES[m.group(6)])
     if m := re.search(r"^terminal (?:records|paths)\s*: Cond 1 (\d+), Cond 2 (\d+), Cond 3 (\d+)", text, re.M):
         row["cond1"], row["cond2"], row["cond3"] = (int(m.group(i)) for i in (1, 2, 3))
+    if m := re.search(r"^sat queries\s*: (\d+) \((\d+) satisfiable\), largest (\d+) variables and (\d+) clauses", text, re.M):
+        row["sat_queries"], row["sat_satisfiable"] = int(m.group(1)), int(m.group(2))
+        row["sat_max_vars"], row["sat_max_clauses"] = int(m.group(3)), int(m.group(4))
     if m := re.search(rf"^validity facts\s*:.*, {NUM} s", text, re.M):
         row["validity_facts_s"] = float(m.group(1))
     if m := re.search(rf"^flag condition\s*:.*, {NUM} s", text, re.M):
@@ -71,7 +74,10 @@ def flags_of(config: str) -> tuple[str, list[str]]:
 def run(binary: Path, fpdl: Path, config: str, timeout: float, log_dir: Path,
         extra: list[str] | None = None) -> tuple[dict, str]:
     method, flags = flags_of(config)
-    command = [str(binary), str(fpdl), f"--fqcv={method}", *flags, *(extra or [])]
+    # "sat" is the SAT backend (no fqcv step); everything else names an fqcv
+    # method of the BDD backend.
+    select = "--backend=sat" if method == "sat" else f"--fqcv={method}"
+    command = [str(binary), str(fpdl), select, *flags, *(extra or [])]
     started = time.perf_counter()
     row: dict = {"status": "ok"}
     try:
