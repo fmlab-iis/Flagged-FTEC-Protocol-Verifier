@@ -46,7 +46,9 @@ onmessage = async event => {
     });
     rc = -1;
   }
-  let result = null;
+  let result = null, exported = null;
   try { result = M.FS.readFile(RESULT, { encoding: 'utf8' }); } catch (_) { /* not written */ }
-  post('done', { rc, ms: performance.now() - started, result });
+  // --export-qasm=/w/.export.qasm: the protocol as one OpenQASM 3 program.
+  try { exported = M.FS.readFile('/w/.export.qasm', { encoding: 'utf8' }); M.FS.unlink('/w/.export.qasm'); } catch (_) { /* none */ }
+  post('done', { rc, ms: performance.now() - started, result, exported });
 };

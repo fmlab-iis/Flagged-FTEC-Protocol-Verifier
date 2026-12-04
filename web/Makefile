@@ -23,7 +23,7 @@ COMMON_LD := -fexceptions -sMODULARIZE=1 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMOR
 
 FTEC_SRC := src/ftec_verify_main.cpp src/fpdl/parser.cpp src/ftec/qasm.cpp src/ftec/dag.cpp \
             src/ftec/verify.cpp src/ftec/spbdd_backend.cpp src/ftec/circuit_check.cpp \
-            src/ftec/rounds.cpp src/ftec/sat_backend.cpp
+            src/ftec/rounds.cpp src/ftec/sat_backend.cpp src/ftec/qasm_export.cpp
 
 .PHONY: all spbdd-playground FORCE
 all: site/playground/ftec.js site/playground/protocols.json site/results/results.json

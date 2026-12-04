@@ -93,6 +93,8 @@ What `make` does:
 
 | Option | Default | Description |
 |---|---|---|
+| `--by-record` | off | BDD backend: settle each record by a condition of its own, not each path (see [Protocol validity](#3-protocol-validity)) |
+| `--export-qasm=FILE` | — | Write the protocol as one OpenQASM 3 program and stop (see [Exporting to OpenQASM 3](#exporting-to-openqasm-3)) |
 | `--backend=NAME` | `bdd` | `bdd`: SPBDD sets of errors along the decision tree; `sat`: the paper's SAT encodings, path by path, with CaDiCaL (see [The SAT backend](#4-the-sat-backend)) |
 | `--fqcv=METHOD` | `image` | BDD backend: how the final E1E2 query is answered: `bruteforce`, `table`, `image` or `square` (see below) |
 | `--bound=N` | searched | Fix the BMC bound; without it the bound doubles from 16 until the expansion is complete (up to 65536) |
@@ -221,10 +223,14 @@ backwards through the ideal circuit to its start (the Heisenberg picture of a
 stabilizer simulation). Ancillas start in |0>, and so does any qubit after a
 reset; the data start in the code space.
 
-- **Correct.** Syndrome bit i observes the generator that `g:` lists at index
-  i, so an input error flips it exactly when it anticommutes with that
-  generator. An input data error E leaves the circuit as E' with E'E in the
-  stabilizer group (checked on the 2n errors X_j and Z_j).
+- **Correct** (Eq. 18). An input data error E, propagated forward through the
+  circuit, flips syndrome bit i exactly when it anticommutes with the
+  generator `g:` lists at index i, and leaves the circuit as E' with E'E in
+  the stabilizer group. Both are linear in E, so the 2n errors X_j and Z_j
+  decide them; a bit that fails is reported with the operator its flips
+  actually detect, even when its outcome is random (which the determinism
+  check reports on its own). The SAT backend asks the same questions as SAT
+  queries and reports the same problems.
 - **Deterministic.** Every measurement, of any ancilla, observes a stabilizer:
   its error-free outcome is fixed whatever the encoded state, and does not
   depend on an earlier measurement of a reused qubit. Every logical operator
@@ -263,7 +269,8 @@ record is listed. `--no-input-errors` keeps only r = 0.
 
 ### 3. Protocol validity
 
-Protocol validity (Def. 3.9) is checked per terminating execution. Each
+Protocol validity (Def. 3.9) is checked for every terminating path, as in
+Algorithm 1 of the paper. Each
 measurement record is regrouped into rounds (a round ends where a generator
 is about to be measured again), and the **faults it detects** are counted
 after CB18 (Secs. 2.2 and 3.1), an input error counting like a circuit fault
@@ -277,22 +284,25 @@ as GF(2) equations over the generators, so a bit that measures a product of
 generators (fig6) is compared too; after a flag nothing earlier is trusted,
 after a disagreement only the new round.
 
-| Condition | Checked |
+| Condition | Holds for a path when |
 |---|---|
-| 1 | the record detects w ≥ t faults (input errors counted), and every error of the levels with r + s = t has the same ideal syndrome (no generator splits it; φ_CF1 of Eq. 14) |
-| 2 | the rounds before the last t − m + 1 detect m < t faults (m is what the record gives, Sec. 4.2.2; a record that has detected t before them is not a Cond 2 record), then t − m + 1 identical, unflagged full rounds, which the guards must force: every record of the same FPDL path whose rounds before those t − m + 1 detect exactly m faults has them |
-| 3 | every error from input weight r and s faults, r + s ≤ t, is within weight s of the code space |
+| 1 | every record of the path detects w ≥ t faults (input errors counted), and every error of the levels with r + s = t has the same ideal syndrome (no generator splits it; φ_CF1 of Eq. 14) |
+| 2 | for some m < t, every record detects at least m faults before its last t − m + 1 rounds, one detects exactly m (m is the inferred lower bound, Sec. 4.2.2), and every record ends in t − m + 1 identical, unflagged full rounds: the guards force them |
+| 3 | on every record, every error from input weight r and s faults, r + s ≤ t, is within weight s of the code space |
 
 A `decode(...)` terminal may be settled by any condition: Thm. 3.10 builds the
 decoder, and under Condition 3 it applies no correction. An `end()` terminal
 applies no correction by construction, so only Condition 3 can settle it
 (Sec. 4.1.3). `--decode-needs-cond12` keeps Condition 3 away from decoding
-terminals, and the report always shows that count too. An FPDL path is a
-**control-flow bug** when one of its records satisfies no condition; Def. 3.9
-speaks of decision-tree paths, and an FPDL path can merge executions such a
-tree keeps apart (a guard on a counter), so each record is treated as a path
-of the finest tree. `--by-path` lists, for every path, how many of its records
-satisfy each condition.
+terminals, and the report always shows that count too. A path is a
+**control-flow bug** when no condition holds for all of it, even if each of
+its records satisfies some condition (Bha23 fig5: paths 0, 1, 4, 7, 10 and 13
+mix records only Condition 1 settles with records only Condition 3 settles).
+`--by-record` instead lets each record be settled by a condition of its own
+(an FPDL path can merge executions a finer decision tree keeps apart, and
+then each record is a path of that tree); it was the default before.
+`--by-path` lists, for every path, how many of its records satisfy each
+condition.
 
 Condition 1 counts an input error as faults (r + s = t). Counting only circuit
 faults (k = t, so only level (0, t)) was tried too: a first nontrivial
@@ -303,7 +313,7 @@ Table 1.
 
 **Flag bugs** (Def. 3.9 (2)), counted in circuits. Wherever Condition 2 holds,
 the circuits of the repeated suffix must satisfy the (t − m)-flag condition
-(Def. 3.7), whichever condition settles the records. The k-flag condition of
+(Def. 3.7), whichever condition settles the path. The k-flag condition of
 a circuit is checked by running it alone with up to k faults: whenever no
 flag is raised, s faults must leave an error within weight s of the code
 space, and a fault-free run must never raise a flag.
@@ -337,12 +347,11 @@ walk (`id_N.s`, `push`, `{...}`, ...).
 
 A path passes when Condition 1, 2 or 3 holds for the whole path (an `end()`
 path: Condition 3); the flag check runs for every path that satisfies
-Condition 2. This is per path, where the BDD backend is per record, so the SAT
-backend can report more control-flow bugs: a path whose records each satisfy
-some condition, but not all the same one, fails. On Bha23 [[7,1,3]] fig5 it
+Condition 2. The BDD backend asks the same of each path (unless `--by-record`),
+so the two report the same control-flow bugs. On Bha23 [[7,1,3]] fig5 it
 reports the six paths that the paper and the other tool report (0, 1, 4, 7,
 10, 13), each with a record only Condition 3 settles; on Bha23 [[5,1,3]] it
-reports 8 paths, the BDD backend's count under `--decode-needs-cond12`.
+reports 8 paths (4 under `--by-record`).
 
 The detected-fault count is the one of [Protocol validity](#3-protocol-validity)
 built as a circuit over the flips: the start of what is known of the syndrome
@@ -362,12 +371,23 @@ distance-3 protocols.
 
 On the bundled protocols (input errors included, [[49,1,7]] not run) the SAT
 backend agrees with the BDD backend on circuit validity, correctability (the
-same failing paths and t), flag bugs and every verdict, except for the
-per-path control-flow bugs above (fig5: 6 paths, Bha23 [[5,1,3]]: 8). It is
+same failing paths and t), control-flow bugs, flag bugs and every verdict. It is
 slower on most d = 5 protocols (CB18 [[17,1,5]] 786 s against 218 s, Du24
 [[17,1,5]] 2513 s against 300 s) but grows more gently with n: CB18
 [[45,1,5]] takes 1808 s against 3082 s. The results page has it as the
 "SAT backend" column.
+
+### Exporting to OpenQASM 3
+
+`--export-qasm=FILE` (the playground's **Export QASM** button) writes the whole
+protocol as one OpenQASM 3 program and stops. Each syndrome-extraction circuit
+becomes a subroutine that takes the data register and its own ancilla
+registers and returns its syndrome bits, then its flag bits; the decision tree
+of the FPDL program becomes nested `if` / `else if` on those bits, read as the
+guards read them (the outcomes as measured), with the FPDL guard as a comment.
+A terminating path ends in a comment with its action (`decode(mr[...])` needs
+a classical decoder, which OpenQASM cannot express). Every bundled protocol's
+export parses with the reference `openqasm3` parser.
 
 ### Results on the bundled protocols
 

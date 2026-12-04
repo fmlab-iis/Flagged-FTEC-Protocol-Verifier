@@ -48,7 +48,7 @@ BIN   := $(BUILD)/ftec-verify
 
 CORE_SRC := src/fpdl/parser.cpp src/ftec/qasm.cpp src/ftec/dag.cpp src/ftec/verify.cpp \
             src/ftec/spbdd_backend.cpp src/ftec/circuit_check.cpp src/ftec/rounds.cpp \
-            src/ftec/sat_backend.cpp
+            src/ftec/sat_backend.cpp src/ftec/qasm_export.cpp
 CORE_OBJ := $(CORE_SRC:src/%.cpp=$(BUILD)/obj/%.o)
 MAIN_OBJ := $(BUILD)/obj/ftec_verify_main.o
 TESTS    := $(BUILD)/parser_tests $(BUILD)/qasm_tests $(BUILD)/circuit_check_tests $(BUILD)/fqcv_tests

@@ -401,6 +401,41 @@
     updateRunButton();
   }
 
+  // The protocol as one OpenQASM 3 program (ftec-verify --export-qasm), made
+  // by a worker of its own so that it never waits for, or stops, a run.
+  function exportQasm() {
+    flushEditor();
+    const ws = workspaces.get(current);
+    if (!ws || !ws.entry) return;
+    const btn = $('export-qasm');
+    btn.disabled = true;
+    btn.textContent = 'Exporting…';
+    const w = new Worker('worker.js');
+    const done = message => {
+      w.terminate();
+      btn.disabled = false;
+      btn.textContent = 'Export QASM';
+      if (message) line(message, 'err');
+    };
+    const logs = [];
+    w.onerror = e => done('error: the exporter failed to load (' + (e.message || 'unknown') + ')');
+    w.onmessage = ({ data }) => {
+      if (data.type === 'ready') {
+        w.postMessage({ files: ws.files, args: ['ftec-verify', '/w/' + ws.entry, '--export-qasm=/w/.export.qasm'] });
+      } else if (data.type === 'out') {
+        logs.push(data.text);
+      } else if (data.type === 'done') {
+        if (data.rc !== 0 || !data.exported) { done(logs.join('\n') || 'error: the export failed'); return; }
+        const blob = new Blob([data.exported], { type: 'text/plain' });
+        const a = el('a', { href: URL.createObjectURL(blob), download: (current || 'protocol').replace(/[^\w\[\],.^-]+/g, '_') + '.qasm' });
+        document.body.append(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        done();
+      }
+    };
+  }
+
   function stop() {
     if (!running) return;
     line('\n[stopped]', 'sys');
@@ -814,6 +849,7 @@ h syn; m[3] = measure syn;
     select(ws.name);
   });
   $('reset').addEventListener('click', resetWorkspace);
+  $('export-qasm').addEventListener('click', exportQasm);
   entrySel.addEventListener('change', () => { workspaces.get(current).entry = entrySel.value; save(); });
   runBtn.addEventListener('click', run);
   stopBtn.addEventListener('click', stop);

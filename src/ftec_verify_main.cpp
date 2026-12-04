@@ -2,6 +2,7 @@
 #include "ftec/circuit_check.hpp"
 #include "ftec/spbdd_backend.hpp"
 #include "ftec/sat_backend.hpp"
+#include "ftec/qasm_export.hpp"
 #include "ftec/verify.hpp"
 #include "ftec/qasm.hpp"
 
@@ -89,6 +90,10 @@ void usage(const char* argv0) {
         << "                   do not let Condition 3 settle a decode() terminal (as the\n"
         << "                   paper's experiments do); by default Def. 3.9 lets any\n"
         << "                   terminating path use any condition\n"
+        << "  --export-qasm=FILE\n"
+        << "                   write the protocol as one OpenQASM 3 program (the SE\n"
+        << "                   circuits as subroutines, the decision tree as if/else on\n"
+        << "                   their outcomes) and stop\n"
         << "  --explain        trace every counterexample back to an input error and\n"
         << "                   circuit faults that produce it\n"
         << "  --json-out=FILE  also write the decision tree and every counterexample, as\n"
@@ -444,6 +449,7 @@ int main(int argc, char** argv) {
     std::size_t                max_paths = 5000;
     std::optional<std::size_t> tree_limit;
     std::optional<std::filesystem::path> json_out;
+    std::optional<std::filesystem::path> qasm_out;
     bool                       skip_circuit_check = false;
     bool                       by_path = false;
     bool                       use_sat = false;
@@ -487,6 +493,8 @@ int main(int argc, char** argv) {
             options.decode_may_use_cond3 = false;
         } else if (arg == "--explain") {
             options.explain = true;
+        } else if (arg.rfind("--export-qasm=", 0) == 0) {
+            qasm_out = arg.substr(14);
         } else if (arg.rfind("--json-out=", 0) == 0) {
             json_out = arg.substr(11);
             options.explain = true;
@@ -517,6 +525,13 @@ int main(int argc, char** argv) {
         const auto expansion = expand(source, bound, max_paths);
         const auto dag = ftec::build_dag(expansion.result, source.parent_path());
         const auto expanded_at = std::chrono::steady_clock::now();
+        if (qasm_out) {   // the protocol as one OpenQASM 3 program, and nothing else
+            std::ofstream file(*qasm_out);
+            file << ftec::export_qasm(dag);
+            if (!file) throw std::runtime_error("cannot write " + qasm_out->string());
+            std::cout << "wrote " << qasm_out->string() << " (" << dag.path_count << " terminating path(s))\n";
+            return 0;
+        }
 
         // Printed at the end of every route out of here, including the early
         // ones, so a run that was abandoned still says what it cost.
