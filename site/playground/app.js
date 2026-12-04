@@ -600,7 +600,7 @@
       // The BDD backend settles records, so one record fails every condition;
       // the SAT backend settles whole paths (Algorithm 1), and each condition
       // fails on an execution of its own, with its own record.
-      const sat = cex.backend === 'sat';
+      const sat = cex.per_path !== undefined ? cex.per_path : cex.backend === 'sat';
       const r1 = item.record1 || item.record, r3 = item.record3 || item.record;
       const ws = [];
       (item.split || []).forEach((w, i) => ws.push([w, `C1-${i + 1}`, i ? 'w2' : 'w1']));

@@ -126,6 +126,12 @@ struct VerifyOptions {
     // Thm. 3.10 builds then applies no correction). The paper's experiments
     // only try Cond 1 there; false reproduces that.
     bool decode_may_use_cond3 = true;
+    // The conditions are asked of each whole path by default, as Algorithm 1
+    // does: Cond 1 holds when every record of the path satisfies it, Cond 3
+    // likewise, and Cond 2 when one m bounds every record and the guards
+    // force the repeated rounds on all of them. With by_record, each record
+    // may be settled by a condition of its own (the earlier, looser reading).
+    bool by_record = false;
 };
 
 struct VerifyResult {

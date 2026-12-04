@@ -82,6 +82,9 @@ void usage(const char* argv0) {
         << "  --no-validity    skip the protocol validity check (Def. 3.9)\n"
         << "  --by-path        list, for every path, how many of its records satisfy\n"
         << "                   Conditions 1, 2 and 3 (Def. 3.9)\n"
+        << "  --by-record      bdd backend: let each record of a path be settled by a\n"
+        << "                   condition of its own; by default a condition must hold\n"
+        << "                   for the whole path, as in Algorithm 1 of the paper\n"
         << "  --decode-needs-cond12\n"
         << "                   do not let Condition 3 settle a decode() terminal (as the\n"
         << "                   paper's experiments do); by default Def. 3.9 lets any\n"
@@ -309,9 +312,11 @@ std::string chain_json(const ftec::Dag& dag, const std::vector<ftec::RecordEntry
 }
 
 void write_result_json(const std::filesystem::path& file, const ftec::Dag& dag,
-                       const ftec::VerifyResult& result, std::size_t limit, bool sat = false) {
+                       const ftec::VerifyResult& result, std::size_t limit, bool sat = false,
+                       bool per_path = true) {
     std::ostringstream out;
-    out << "{\"backend\":\"" << (sat ? "sat" : "bdd") << "\",\"tree\":" << tree_json(dag, limit);
+    out << "{\"backend\":\"" << (sat ? "sat" : "bdd") << "\",\"per_path\":" << (per_path ? "true" : "false")
+        << ",\"tree\":" << tree_json(dag, limit);
 
     // Every circuit, as a flat list of operations, to draw.
     out << ",\"circuits\":{";
@@ -358,8 +363,8 @@ void write_result_json(const std::filesystem::path& file, const ftec::Dag& dag,
 
     // Correctability: the first record of every failing path.
     out << ",\"correctability\":[";
-    std::map<std::size_t, std::size_t> per_path;
-    for (const auto& f : result.failures) ++per_path[f.path_id];
+    std::map<std::size_t, std::size_t> records_of_path;
+    for (const auto& f : result.failures) ++records_of_path[f.path_id];
     std::set<std::size_t> shown;
     first = true;
     for (const auto& f : result.failures) {
@@ -367,7 +372,7 @@ void write_result_json(const std::filesystem::path& file, const ftec::Dag& dag,
         if (!first) out << ',';
         first = false;
         out << "{\"path\":" << f.path_id << ",\"action\":" << json_string(f.terminal_action)
-            << ",\"t\":" << f.failure.fault_count << ",\"records\":" << per_path[f.path_id]
+            << ",\"t\":" << f.failure.fault_count << ",\"records\":" << records_of_path[f.path_id]
             << ",\"detail\":" << json_string(f.failure.detail) << ",\"record\":" << record_json(f.record)
             << chain_json(dag, f.record, f.path_id, limit) << ",\"witnesses\":[";
         for (std::size_t i = 0; i < f.explained.size(); ++i) out << (i ? "," : "") << provenance_json(f.explained[i]);
@@ -476,6 +481,8 @@ int main(int argc, char** argv) {
             options.check_validity = false;
         } else if (arg == "--by-path") {
             by_path = true;
+        } else if (arg == "--by-record") {
+            options.by_record = true;
         } else if (arg == "--decode-needs-cond12") {
             options.decode_may_use_cond3 = false;
         } else if (arg == "--explain") {
@@ -626,8 +633,10 @@ int main(int argc, char** argv) {
         }
 
         if (result.validity_checked) {
+            const bool per_path = use_sat || !options.by_record;
             std::cout << "\nprotocol validity\n"
-                      << (use_sat ? "terminal paths  : Cond 1 " : "terminal records: Cond 1 ") << result.by_condition[0] << ", Cond 2 "
+                      << "conditions of   : " << (per_path ? "each whole path (Algorithm 1)" : "each record (--by-record)") << "\n"
+                      << (per_path ? "terminal paths  : Cond 1 " : "terminal records: Cond 1 ") << result.by_condition[0] << ", Cond 2 "
                       << result.by_condition[1] << ", Cond 3 " << result.by_condition[2] << "\n";
             if (result.control_flow_valid()) {
                 std::cout << "control-flow bugs: 0 path(s)\n";
@@ -635,7 +644,7 @@ int main(int argc, char** argv) {
                 std::set<std::size_t> paths;
                 for (const auto& v : result.validity_failures) paths.insert(v.path_id);
                 std::cout << "control-flow bugs: " << paths.size() << " path(s)";
-                if (!use_sat) std::cout << ", " << result.invalid_records << " terminal record(s)";
+                if (!per_path) std::cout << ", " << result.invalid_records << " terminal record(s)";
                 std::cout << "\n";
                 std::set<std::size_t> shown;
                 for (const auto& v : result.validity_failures) {
@@ -644,10 +653,10 @@ int main(int argc, char** argv) {
                               << "  record=" << v.record_string() << "\n        " << v.reason
                               << "\n";
                     for (std::size_t i = 0; i < v.split.size(); ++i) {
-                        print_provenance("Cond 1 error " + std::to_string(i + 1), v.split[i], v.record);
+                        print_provenance("Cond 1 error " + std::to_string(i + 1), v.split[i], v.record1.empty() ? v.record : v.record1);
                     }
                     if (v.heavy) print_provenance("Cond 3 error", *v.heavy, v.record3.empty() ? v.record : v.record3);
-                    if (!v.record1.empty()) {   // SAT: Cond 1 fails on a record of its own
+                    if (!v.record1.empty()) {   // per path: Cond 1 fails on a record of its own
                         const std::string r1 = ftec::PathFailure{0, {}, v.record1, {}, {}}.record_string();
                         if (r1 != v.record_string()) std::cout << "        (Cond 1 fails on record " << r1 << ")\n";
                     }
@@ -655,7 +664,9 @@ int main(int argc, char** argv) {
             }
             if (by_path) {
                 std::cout << (use_sat ? "by path (1 = the path satisfies the condition):\n"
-                                      : "by path (records satisfying each condition; a record may satisfy several):\n");
+                              : per_path ? "by path (records satisfying each condition; Cond2 counts every record when the\n"
+                                           "  path satisfies it; none 1 = no condition holds for the whole path):\n"
+                                         : "by path (records satisfying each condition; a record may satisfy several):\n");
                 for (const auto& p : result.by_path) {
                     ftec::PathFailure f{p.path_id, p.terminal_action, p.example, {}, {}};
                     std::cout << "  path " << p.path_id << "  " << p.terminal_action << "  records " << p.records
@@ -698,7 +709,7 @@ int main(int argc, char** argv) {
             std::cout << "\nFTEC            : "
                       << (result.clean() && result.valid() ? "accepted" : "rejected") << "\n";
         }
-        if (json_out) write_result_json(*json_out, dag, result, 1000, use_sat);
+        if (json_out) write_result_json(*json_out, dag, result, 1000, use_sat, use_sat || !options.by_record);
         report_cost(traversal);
         return 0;
     } catch (const std::exception& error) {

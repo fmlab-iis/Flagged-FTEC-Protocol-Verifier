@@ -493,8 +493,150 @@ private:
     };
     std::map<std::size_t, PathState> paths_;
 
+    // ---- per path (Algorithm 1), the default ------------------------------
+    struct PathAll {
+        bool                     decode = true;
+        std::size_t              records = 0, c1 = 0, c3 = 0;
+        std::vector<RecordEntry> first;
+        std::optional<ValidityFailure> fail1, fail3;   // a record Cond 1 / Cond 3 fails on
+        // For each m < t: the fewest faults any record detects before its
+        // last t - m + 1 rounds, whether every record ends in those rounds
+        // repeated, and the circuits of those rounds (for the flag condition).
+        std::vector<int>         least;
+        std::vector<bool>        form;
+        std::vector<std::map<std::string, std::pair<const CircuitRef*, std::size_t>>> suffix;
+        std::vector<std::vector<RecordEntry>> least_example;
+    };
+    std::map<std::size_t, PathAll> whole_;
+
+    void check_path_record(const DagNode& terminal, Backend::StateId state, const std::vector<RecordEntry>& record) {
+        const auto facts = backend_.terminal_facts(state);
+        const Exposure ex = exposure(record);
+        const int t = dag_.code.fault_budget();
+        PathAll& path = whole_[terminal.path_id];
+        if (path.records++ == 0) {
+            path.first = record;
+            path.decode = terminal.terminal_action != "end";
+            path.least.assign(static_cast<std::size_t>(t), t + 1);
+            path.form.assign(static_cast<std::size_t>(t), true);
+            path.suffix.resize(static_cast<std::size_t>(t));
+            path.least_example.resize(static_cast<std::size_t>(t));
+        }
+        const bool c1 = ex.w >= t && facts.same_syndrome;
+        const bool c3 = facts.weight_bounded;
+        path.c1 += c1;
+        path.c3 += c3;
+        if (!c1 && !path.fail1 && path.decode) {
+            path.fail1 = validity_failure(terminal.path_id, terminal.terminal_action, record, "");
+            path.fail1->why1 = !facts.same_syndrome ? facts.syndrome_detail
+                : "an execution of this path detects " + std::to_string(ex.w) + " fault(s), fewer than t = " +
+                  std::to_string(t) + " (record " + PathFailure{0, {}, record, {}, {}}.record_string() + ")";
+            explain_validity(*path.fail1, facts, ex);
+        }
+        if (!c3 && !path.fail3) {
+            path.fail3 = validity_failure(terminal.path_id, terminal.terminal_action, record, "");
+            path.fail3->why3 = facts.weight_detail;
+            explain_validity(*path.fail3, facts, ex);
+            if (!path.decode && options_.stop_at_first_failure) result_.stopped_early = true;   // settled: a bug
+        }
+        if (!path.decode) return;
+        const std::size_t n = ex.rounds.size();
+        const std::size_t have = repeated_suffix(ex);
+        for (int m = 0; m < t; ++m) {
+            const auto i = static_cast<std::size_t>(m);
+            const std::size_t need = static_cast<std::size_t>(t - m + 1);
+            if (n < need) { path.form[i] = false; continue; }
+            const int wp = ex.w_upto[n - need];
+            if (wp < path.least[i]) { path.least[i] = wp; path.least_example[i] = record; }
+            if (!(ex.readable && have >= need)) path.form[i] = false;
+            if (!path.form[i]) continue;
+            for (std::size_t r = n - need; r < n; ++r) {
+                for (const std::size_t e : ex.rounds[r].entries) {
+                    const CircuitRef& circuit = dag_.nodes[record[e].node].circuit;
+                    auto& slot = path.suffix[i][circuit.qasm.string() + "\n" + circuit.se_name];
+                    slot.first = &circuit;
+                    ++slot.second;
+                }
+            }
+        }
+    }
+
+    void finish_paths() {
+        const int t = dag_.code.fault_budget();
+        for (auto& [path_id, path] : whole_) {
+            const bool all1 = path.decode && path.c1 == path.records;
+            const bool all3 = path.c3 == path.records;
+            // Cond 2: the largest m < t that every record's rounds before the
+            // last t - m + 1 reach and one meets exactly, with those rounds
+            // repeated on every record.
+            std::optional<int> m2;
+            for (int m = t - 1; m >= 0 && path.decode && !m2; --m) {
+                const auto i = static_cast<std::size_t>(m);
+                if (path.least[i] == m && path.form[i]) m2 = m;
+            }
+            const bool use3 = !path.decode || options_.decode_may_use_cond3;
+            const bool ok = path.decode ? (all1 || m2 || (use3 && all3)) : all3;
+            const bool ok_strict = path.decode ? (all1 || m2) : all3;
+            if (ok) ++result_.by_condition[all1 ? 0 : m2 ? 1 : 2];
+            if (!ok_strict) ++result_.invalid_paths_strict;
+            PathValidity pv{path_id, path.decode ? "decode" : "end", path.records, path.c1,
+                            m2 ? path.records : 0, path.c3, ok ? 0u : 1u, path.first};
+            pv.cond1 = path.decode ? path.c1 : 0;
+            result_.by_path.push_back(pv);
+
+            if (!ok) {
+                const std::string end = "does not apply: an end() terminal applies no correction";
+                ValidityFailure v = path.fail3 ? *path.fail3 : *path.fail1;
+                v.why1 = path.decode ? (all1 ? "holds" : path.fail1->why1) : end;
+                v.why2 = path.decode ? "the guards force no t - m + 1 identical, unflagged full rounds after a "
+                                       "detected-fault lower bound m < t"
+                                     : end;
+                v.why3 = all3 ? "holds" : path.fail3->why3;
+                v.reason = path.decode ? "Cond 1: " + v.why1 + "; Cond 2: " + v.why2 + "; Cond 3: " + v.why3
+                                       : "ends without decoding, so only Cond 3 applies, but " + v.why3;
+                if (path.fail1) {
+                    v.record1 = path.fail1->record;
+                    v.split = path.fail1->split;
+                    v.detected = path.fail1->detected;
+                    v.rounds = path.fail1->rounds;
+                }
+                if (path.fail3) {
+                    v.record3 = path.fail3->record;
+                    v.heavy = path.fail3->heavy;
+                }
+                result_.validity_failures.push_back(std::move(v));
+            }
+
+            // Def. 3.9 (2): the repeated suffix of a Cond 2 path satisfies the
+            // (t - m)-flag condition.
+            if (!m2 || result_.stopped_early) continue;
+            const int k = t - *m2;
+            for (const auto& [key, slot] : path.suffix[static_cast<std::size_t>(*m2)]) {
+                const CircuitRef& circuit = *slot.first;
+                std::optional<std::string> problem;
+                if (k > 0) problem = backend_.flag_condition(circuit, k);
+                if (!problem && !flags_ignore(circuit)) problem = std::string("raises a flag without any fault");
+                if (!problem) continue;
+                FlagFailure* entry = nullptr;
+                for (auto& f : result_.flag_failures) {
+                    if (f.se_name == circuit.se_name && f.k == k) entry = &f;
+                }
+                if (!entry) {
+                    result_.flag_failures.push_back(FlagFailure{circuit.se_name, k, *problem, {}, 0, path_id,
+                                                                path.least_example[static_cast<std::size_t>(*m2)], circuit, {}});
+                    entry = &result_.flag_failures.back();
+                    if (options_.explain && k > 0) entry->witness = backend_.explain_flag(circuit, k);
+                }
+                entry->paths.insert(path_id);
+                entry->records += slot.second;
+            }
+        }
+        result_.invalid_records = result_.validity_failures.size();
+    }
+
     void check_validity(const DagNode& terminal, Backend::StateId state,
                         const std::vector<RecordEntry>& record) {
+        if (!options_.by_record) { check_path_record(terminal, state, record); return; }
         const auto facts = backend_.terminal_facts(state);
         const Exposure ex = exposure(record);
         const int t = dag_.code.fault_budget();
@@ -581,6 +723,7 @@ private:
     // settles, and check the flag condition of every class where Cond 2 holds
     // (Def. 3.9 (2)), whichever condition settles its records.
     void finish() {
+        if (!options_.by_record) { finish_paths(); return; }
         const int t = dag_.code.fault_budget();
         for (auto& [path_id, path] : paths_) {
             std::uint32_t forced = 0;
