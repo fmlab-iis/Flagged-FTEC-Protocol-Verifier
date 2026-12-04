@@ -39,6 +39,7 @@
       <input id="add-files" type="file" multiple accept=".fpdl,.qasm,.txt" hidden>
       <button class="small-btn" id="new-file" type="button">New file</button>
       <button class="small-btn" id="reset" type="button" title="Discard your edits to this protocol">Reset</button>
+      <button class="small-btn" id="export-qasm" type="button" title="Download the protocol as one OpenQASM 3 program: each syndrome-extraction circuit as a subroutine, the decision tree as if / else on their outcomes">Export QASM</button>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Files of this protocol"></div>
     <textarea class="editor" id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="File contents"></textarea>
