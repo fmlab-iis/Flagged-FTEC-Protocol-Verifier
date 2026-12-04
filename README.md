@@ -391,8 +391,8 @@ export parses with the reference `openqasm3` parser.
 
 ### Results on the bundled protocols
 
-Input errors included; `--fqcv=table` (all four methods give the same
-verdicts). Control-flow bugs and correctability failures count paths, flag
+Input errors included; `--fqcv=table` (all four methods, and the SAT
+backend, give the same results). Conditions are asked of each whole path. Control-flow bugs and correctability failures count paths, flag
 bugs count circuits, as in the paper's Table 1. When circuit validity fails,
 the other checks are not evaluated (Algorithm 1).
 
@@ -400,11 +400,11 @@ the other checks are not evaluated (Algorithm 1).
 |---|---|---|---|---|---|---|
 | CR17 [[5,1,3]] | valid | 0 | 0 | 0 | 0 | accepted |
 | LL25 [[5,1,3]] [1,1,1,1]^T | valid | 0 | 0 | 0 | 0 | accepted |
-| LL25 [[5,1,3]] [2,2] | 6 problems | — | — | — | — | rejected |
-| LL25 [[5,1,3]] [2,2]^T | 8 problems | — | — | — | — | rejected |
+| LL25 [[5,1,3]] [2,2] | 7 problems | — | — | — | — | rejected |
+| LL25 [[5,1,3]] [2,2]^T | 9 problems | — | — | — | — | rejected |
 | LL25 [[5,1,3]] [2,2]^T fix 2 | valid | 0 | 0 | 0 | 1 path (t = 1) | rejected |
-| Bha23 [[5,1,3]] | valid | 4 | 8 | 0 | 0 | rejected |
-| Bha23 [[7,1,3]] fig5 | valid | 0 | 6 | 0 | 0 | accepted |
+| Bha23 [[5,1,3]] | valid | 8 | 8 | 0 | 0 | rejected |
+| Bha23 [[7,1,3]] fig5 | valid | 6 | 6 | 0 | 0 | rejected |
 | Bha23 [[7,1,3]] fig6 | valid | 0 | 0 | 0 | 0 | accepted |
 | CB18 [[17,1,5]] | valid | 0 | 0 | 0 | 0 | accepted |
 | CB18 [[25,1,5]] | valid | 0 | 0 | 0 | 0 | accepted |
@@ -422,20 +422,23 @@ the other checks are not evaluated (Algorithm 1).
 
 Compared with the paper's Table 1:
 
-- Bha23 [[7,1,3]] fig5 (Low-depth2) and Bha23 [[5,1,3]] (Low-depth): the
-  paper reports 6 and 4 control-flow bugs. Its experiments try only
-  Condition 1 at decoding terminals; with that restriction we find 6 and 8.
-  Def. 3.9 lets any terminating path use Condition 3, and on fig5 the six
-  paths do satisfy it: after `IIIXXXX` reads 1, the errors left (`X5` or `X7`
-  from one fault, say) have weight 1, so a decoder that applies no correction
-  meets weak FTEC there. In [[5,1,3]], four paths fail all three conditions:
-  after a flag, one fault can leave an error of weight 2 that the adaptive
-  measurements do not pin down.
+- Bha23 [[7,1,3]] fig5 (Low-depth2): 6 paths, as in the paper. Each mixes
+  records only Condition 1 settles with records only Condition 3 settles
+  (after `IIIXXXX` reads 1, the errors left have weight 1), so no condition
+  holds for the whole path. Per record (`--by-record`) every record is
+  settled and fig5 is accepted.
+- Bha23 [[5,1,3]] (Low-depth): 8 paths; the paper reports 4, which is our
+  per-record count (paths 3, 6, 10, 12, where a record fails all three
+  conditions: after a flag, one fault can leave an error of weight 2 the
+  adaptive measurements do not pin down). The other four mix Condition 1 and
+  Condition 3 records like fig5's six, so the paper's two Bha23 numbers do
+  not follow from one reading, unless its [[5,1,3]] protocol differs from ours.
 - LL25 distance 5: the paper reports a control-flow bug only for
   [[19,1,5]] [2,2,2,1,1,1]^T. All four protocols end after one trivial round,
   where an input error of weight 1 plus one fault can leave a weight-2 error;
   Condition 3 includes input errors (r + s ≤ t, weight ≤ s), so this is a bug
-  by Def. 3.9. In [2,2,2,1,1,1]^T two faults alone suffice.
+  by Def. 3.9. In [2,2,2,1,1,1]^T two faults alone suffice. With
+  `--no-input-errors` the four counts are exactly the paper's (0, 0, 0, 1).
 - Du24 [[17,1,5]]: `Du24_[[17,1,5]]_plain` matches the paper's column (one
   flag bug, three correctability paths). The parallel-flag variant has two
   flag circuits, `F6X_f` and `F6Z_f`, each counted, and six paths.
