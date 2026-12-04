@@ -546,6 +546,15 @@ int main(int argc, char** argv) {
                 for (auto& problem : ftec::sat_circuit_correctness(dag, sat_stats)) {
                     report.errors.push_back(std::move(problem));
                 }
+                // Each circuit's problems together, as the BDD check lists them.
+                std::vector<std::string> order;
+                const auto circuit_of = [](const std::string& e) { return e.substr(0, e.find(')') + 1); };
+                for (const auto& e : report.errors) {
+                    if (std::find(order.begin(), order.end(), circuit_of(e)) == order.end()) order.push_back(circuit_of(e));
+                }
+                std::stable_sort(report.errors.begin(), report.errors.end(), [&](const std::string& a, const std::string& b) {
+                    return std::find(order.begin(), order.end(), circuit_of(a)) < std::find(order.begin(), order.end(), circuit_of(b));
+                });
             }
             circuit_check_time = std::chrono::steady_clock::now() - check_started;
             // One line for tools: the cost of circuit validity on its own.
