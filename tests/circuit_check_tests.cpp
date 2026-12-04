@@ -130,11 +130,11 @@ int main(int argc, char** argv) {
            edit(kGood, "cz syn[0], data[1];", "cz syn[1], data[1];"), "m[0] is random");
     expect("wrong data qubit", edit(kGood, "cz syn[0], data[2];", "cz syn[0], data[4];"), "m[0] is random");
     expect("wrong Pauli type", edit(kGood, "cx syn[0], data[0];", "cz syn[0], data[0];"),
-           "m[0] measures ZZZXI, but g: declares XZZXI");
+           "m[0] does not read XZZXI (input error XIIII); it detects ZZZXI");
     expect("a generator never coupled",
            edit(edit(edit(edit(kGood, "cx syn[0], data[0];", ""), "cz syn[0], data[1];", ""), "cz syn[0], data[2];", ""),
                 "cx syn[0], data[3];", ""),
-           "m[0] measures IIIII, but g: declares XZZXI");
+           "m[0] does not read XZZXI (input error ZIIII); it detects IIIII");
     expect("measured in Z instead of X", edit(kGood, "h syn[0]; m[0]", "m[0]"), "m[0] is random");
     expect("read-out order swapped",
            edit(edit(kGood, "m[0] = measure syn[0];", "m[0] = measure syn[1];"), "m[1] = measure syn[1];",

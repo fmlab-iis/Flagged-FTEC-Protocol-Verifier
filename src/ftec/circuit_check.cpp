@@ -315,10 +315,10 @@ std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
             continue;
         }
         const std::string on_data = at_start->letters(0, qs.data);
-        if (correctness && is_syndrome && in.target.index < circuit.measures.size() &&
+        // What the bit measures is checked below, by error propagation, so
+        // that a random bit is checked too; its sign needs it deterministic.
+        if (is_syndrome && in.target.index < circuit.measures.size() &&
             on_data != circuit.measures[in.target.index]) {
-            add(K::Correctness, in.line,
-                label + " measures " + on_data + ", but g: declares " + circuit.measures[in.target.index]);
             continue;
         }
         const auto sign = group_sign(*at_start, qs.data, stabilizers);
@@ -345,26 +345,64 @@ std::vector<CircuitIssue> check_circuit(const QasmProgram&              program,
         if (!measured.count(b)) add(K::Correctness, 0, *syndrome_reg + "[" + std::to_string(b) + "] is never measured");
     }
 
-    // Data errors pass through as E' ~ E.
-    for (std::size_t j = 0; correctness && j < qs.data; ++j) {
-        for (const char c : {'X', 'Z'}) {
-            Pauli e = Pauli::single(qs.total, j, c);
-            for (const auto& in : program.instructions) {
-                if (in.kind == QasmInstruction::Kind::Gate) e = conjugate(e, in.gate, operands(in, qs), false);
-                else if (in.kind == QasmInstruction::Kind::Reset) {
-                    const std::size_t q = qs.index(in.qubits.at(0));
-                    e.x[q] = e.z[q] = false;
+    // Correctness, as Eq. 18 of the paper states it: propagate an input data
+    // error E through the circuit (no faults). Each syndrome bit must flip
+    // exactly when E anticommutes with its declared generator, and E must
+    // leave as E up to a stabilizer. Both are linear in E, so the 2n
+    // single-qubit errors X_j, Z_j decide them; a bit's flips name the
+    // operator it actually detects, whether or not its outcome is random.
+    if (correctness) {
+        std::map<std::size_t, std::size_t> bit_line;   // syndrome bit -> its (last) measurement
+        for (const auto& in : program.instructions) {
+            if (in.kind == QasmInstruction::Kind::Measure && in.target.reg == *syndrome_reg) bit_line[in.target.index] = in.line;
+        }
+        std::vector<Pauli> detects(circuit.measures.size(), Pauli(qs.data));
+        std::vector<std::string> witness(circuit.measures.size());
+        std::optional<std::string> leaves;
+        const auto anticommute = [](const std::string& g, std::size_t j, char c) {
+            const char a = j < g.size() ? g[j] : 'I';
+            return a != 'I' && a != c && !(c == 'Y');
+        };
+        for (std::size_t j = 0; j < qs.data; ++j) {
+            for (const char c : {'X', 'Z'}) {
+                Pauli e = Pauli::single(qs.total, j, c);
+                std::map<std::size_t, bool> flips;
+                for (const auto& in : program.instructions) {
+                    if (in.kind == QasmInstruction::Kind::Gate) {
+                        e = conjugate(e, in.gate, operands(in, qs), false);
+                    } else if (in.kind == QasmInstruction::Kind::Reset) {
+                        const std::size_t q = qs.index(in.qubits.at(0));
+                        e.x[q] = e.z[q] = false;
+                    } else if (in.kind == QasmInstruction::Kind::Measure) {
+                        if (in.target.reg == *syndrome_reg) flips[in.target.index] = e.x[qs.index(in.qubits.at(0))];
+                    }
+                }
+                for (std::size_t b = 0; b < detects.size(); ++b) {
+                    const bool flip = flips.count(b) && flips[b];
+                    if (flip) (c == 'X' ? detects[b].z : detects[b].x)[j] = true;
+                    if (flip != anticommute(circuit.measures[b], j, c) && witness[b].empty()) {
+                        std::string w(qs.data, 'I');
+                        w[j] = c;
+                        witness[b] = w;
+                    }
+                }
+                Pauli out(qs.total);
+                for (std::size_t q = 0; q < qs.data; ++q) { out.x[q] = e.x[q]; out.z[q] = e.z[q]; }
+                if (!leaves && !group_sign(mul(out, Pauli::single(qs.total, j, c)), qs.data, stabilizers)) {
+                    std::string w(qs.data, 'I');
+                    w[j] = c;
+                    leaves = "input error " + w + " leaves as " + out.letters(0, qs.data) +
+                             ", which is not the same error up to a stabilizer";
                 }
             }
-            Pauli out(qs.total);
-            for (std::size_t q = 0; q < qs.data; ++q) { out.x[q] = e.x[q]; out.z[q] = e.z[q]; }
-            const Pauli diff = mul(out, Pauli::single(qs.total, j, c));
-            if (!group_sign(diff, qs.data, stabilizers)) {
-                add(K::Correctness, 0,
-                    std::string("an input ") + c + " error on " + qs.name(j) + " leaves as " +
-                        out.letters(0, qs.data) + ", which is not the same error up to a stabilizer");
-            }
         }
+        for (std::size_t b = 0; b < detects.size(); ++b) {
+            if (witness[b].empty() || !bit_line.count(b)) continue;
+            add(K::Correctness, bit_line[b],
+                *syndrome_reg + "[" + std::to_string(b) + "] does not read " + circuit.measures[b] + " (input error " +
+                    witness[b] + "); it detects " + detects[b].letters(0, qs.data));
+        }
+        if (leaves) add(K::Correctness, 0, *leaves);
     }
 
     // Logical operators are preserved, with their signs.

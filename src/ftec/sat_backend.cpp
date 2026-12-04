@@ -1407,36 +1407,90 @@ std::vector<std::string> sat_circuit_correctness(const Dag& dag, SatStatistics& 
     for (const auto& node : dag.nodes) {
         if (node.kind != DagNode::Kind::Se) continue;
         const CircuitRef& ref = node.circuit;
-        if (!seen.insert(ref.qasm.string() + "|" + ref.se_name).second) continue;
+        // The same circuits as the BDD backend's check (ftec/circuit_check).
+        std::string key = ref.qasm.string() + '|' + ref.data_qubits + '|' + ref.syndrome_qubits + '|' +
+                          ref.flag_qubits.value_or("") + '|';
+        for (std::size_t i = 0; i < ref.measures.size(); ++i) {
+            key += (i < ref.negated.size() && ref.negated[i] ? "-" : "") + ref.measures[i] + ',';
+        }
+        if (!seen.insert(key).second) continue;
         const std::string where = ref.se_name + " (" + ref.qasm.filename().string() + ")";
         try {
             const Circuit& c = circuits.of(ref);
             Cnf cnf(stats);
             Exec ex = execute(cnf, {&c}, dag.code.n, true, false);
+            const int n = dag.code.n;
             std::vector<Lin> in_x, in_z;
-            for (std::size_t j = 0; j < ex.in_x.size(); ++j) { in_x.push_back(lin_var(ex.in_x[j])); in_z.push_back(lin_var(ex.in_z[j])); }
-            // E_out not equivalent to E_in: their product is outside S.
-            std::vector<Lin> dx, dz;
-            for (std::size_t j = 0; j < in_x.size(); ++j) { dx.push_back(lin_sum(ex.res_x[j], in_x[j])); dz.push_back(lin_sum(ex.res_z[j], in_z[j])); }
-            std::vector<int> any;
-            for (const auto& g : dag.code.generators) any.push_back(cnf.lit(product(dx, dz, g)));
-            for (const auto& l : logicals) any.push_back(cnf.lit(product(dx, dz, l)));
-            // A syndrome bit that is not E_in * g_i.
+            for (int j = 0; j < n; ++j) { in_x.push_back(lin_var(ex.in_x[static_cast<std::size_t>(j)])); in_z.push_back(lin_var(ex.in_z[static_cast<std::size_t>(j)])); }
+            // Eq. 18, one query per syndrome bit (it misreads some input
+            // error) and one for the data (E_out E_in is outside S).
+            std::vector<int> wrong;
             for (std::size_t i = 0; i < ref.measures.size() && i < ex.syndrome[0].size(); ++i) {
-                any.push_back(cnf.lit(lin_sum(ex.syndrome[0][i], product(in_x, in_z, ref.measures[i]))));
+                wrong.push_back(cnf.lit(lin_sum(ex.syndrome[0][i], product(in_x, in_z, ref.measures[i]))));
             }
-            cnf.add(any);
-            if (cnf.solve({})) {
-                const Provenance p = provenance(cnf, ex, dag.code.n);
-                std::string bad;
-                for (std::size_t i = 0; i < ref.measures.size() && i < ex.syndrome[0].size(); ++i) {
-                    if (cnf.value(ex.syndrome[0][i]) != product(p.input_error, ref.measures[i])) {
-                        bad = "syndrome bit " + std::to_string(i) + " does not read " + ref.measures[i];
-                        break;
+            std::vector<Lin> dx, dz;
+            for (int j = 0; j < n; ++j) {
+                dx.push_back(lin_sum(ex.res_x[static_cast<std::size_t>(j)], in_x[static_cast<std::size_t>(j)]));
+                dz.push_back(lin_sum(ex.res_z[static_cast<std::size_t>(j)], in_z[static_cast<std::size_t>(j)]));
+            }
+            std::vector<int> outside;
+            for (const auto& g : dag.code.generators) outside.push_back(cnf.lit(product(dx, dz, g)));
+            for (const auto& l : logicals) outside.push_back(cnf.lit(product(dx, dz, l)));
+            const int leaves = cnf.disj(outside);
+            // A failing query is reported with the first single-qubit error
+            // (X_0, Z_0, X_1, ...) that shows it, as the BDD backend's check
+            // does: the conditions are linear in E, so one always exists.
+            const auto single = [&](int j, char p) {
+                std::vector<int> assume;
+                for (int q = 0; q < n; ++q) {
+                    assume.push_back(q == j && p == 'X' ? ex.in_x[static_cast<std::size_t>(q)] : -ex.in_x[static_cast<std::size_t>(q)]);
+                    assume.push_back(q == j && p == 'Z' ? ex.in_z[static_cast<std::size_t>(q)] : -ex.in_z[static_cast<std::size_t>(q)]);
+                }
+                return assume;
+            };
+            const auto line_of = [&](std::size_t bit) {
+                std::size_t line = 0;
+                for (const auto& in : c.program.instructions) {
+                    if (in.kind == QasmInstruction::Kind::Measure && in.target.reg == c.syndrome_reg && in.target.index == bit) line = in.line;
+                }
+                return line;
+            };
+            for (std::size_t i = 0; i < wrong.size(); ++i) {
+                if (!cnf.solve({wrong[i]})) continue;
+                std::string witness, detects(static_cast<std::size_t>(n), 'I');
+                for (int j = 0; j < n; ++j) {
+                    for (const char p : {'X', 'Z'}) {
+                        if (!cnf.solve(single(j, p))) continue;
+                        if (cnf.value(ex.syndrome[0][i])) {
+                            char& d = detects[static_cast<std::size_t>(j)];
+                            const char other = p == 'X' ? 'Z' : 'X';
+                            d = d == 'I' ? other : 'Y';
+                        }
+                        if (witness.empty() && cnf.value(wrong[i])) {
+                            witness.assign(static_cast<std::size_t>(n), 'I');
+                            witness[static_cast<std::size_t>(j)] = p;
+                        }
                     }
                 }
-                if (bad.empty()) bad = "it leaves the circuit as " + p.residual;
-                problems.push_back(where + ", correctness (Eq. 18): input error " + p.input_error + ": " + bad);
+                problems.push_back(where + ", correctness: line " + std::to_string(line_of(i)) + ": " + c.syndrome_reg +
+                                   "[" + std::to_string(i) + "] does not read " + ref.measures[i] + " (input error " +
+                                   witness + "); it detects " + detects);
+            }
+            if (cnf.solve({leaves})) {
+                for (int j = 0; j < n; ++j) {
+                    bool done = false;
+                    for (const char p : {'X', 'Z'}) {
+                        if (!cnf.solve(single(j, p)) || !cnf.value(leaves)) continue;
+                        std::string w(static_cast<std::size_t>(n), 'I');
+                        w[static_cast<std::size_t>(j)] = p;
+                        problems.push_back(where + ", correctness: input error " + w + " leaves as " +
+                                           data_string(cnf, ex.res_x, ex.res_z) +
+                                           ", which is not the same error up to a stabilizer");
+                        done = true;
+                        break;
+                    }
+                    if (done) break;
+                }
             }
         } catch (const std::exception& error) {
             problems.push_back(where + ": " + error.what());
