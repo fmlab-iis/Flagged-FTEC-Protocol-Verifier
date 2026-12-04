@@ -401,7 +401,7 @@ the other checks are not evaluated (Algorithm 1).
 | CR17 [[5,1,3]] | valid | 0 | 0 | 0 | 0 | accepted |
 | LL25 [[5,1,3]] [1,1,1,1]^T | valid | 0 | 0 | 0 | 0 | accepted |
 | LL25 [[5,1,3]] [2,2] | 7 problems | — | — | — | — | rejected |
-| LL25 [[5,1,3]] [2,2]^T | 9 problems | — | — | — | — | rejected |
+| LL25 [[5,1,3]] [2,2]^T | 8 problems | — | — | — | — | rejected |
 | LL25 [[5,1,3]] [2,2]^T fix 2 | valid | 0 | 0 | 0 | 1 path (t = 1) | rejected |
 | Bha23 [[5,1,3]] | valid | 8 | 8 | 0 | 0 | rejected |
 | Bha23 [[7,1,3]] fig5 | valid | 6 | 6 | 0 | 0 | rejected |
