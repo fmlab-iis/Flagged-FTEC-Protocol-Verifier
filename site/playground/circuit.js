@@ -153,32 +153,6 @@ window.CircuitView = (() => {
     }
 
     container.append(root);
-    // Legend, top right: which colour is which execution's faults.
-    if (opts.legend && opts.legend.length) {
-      const lg = document.createElement('div');
-      lg.className = 'fault-legend';
-      const hasInputs = (opts.inputs || []).length > 0 || hasInput;
-      const head = document.createElement('div');
-      head.className = 'fault-legend-head';
-      head.textContent = 'Where the faults are';
-      lg.append(head);
-      for (const { cls, label } of opts.legend) {
-        const row = document.createElement('div');
-        row.className = 'fault-legend-row';
-        const sw = document.createElement('span');
-        sw.className = 'fault-swatch ' + (cls || '');
-        sw.textContent = 'X';
-        const txt = document.createElement('span');
-        txt.textContent = label === 'fault' ? 'a fault' : `${label}’s faults`;
-        row.append(sw, txt);
-        lg.append(row);
-      }
-      const note = document.createElement('div');
-      note.className = 'fault-legend-note';
-      note.textContent = 'letter = the Pauli it puts on that qubit' + (hasInputs ? '; at the left edge: the input error' : '');
-      lg.append(note);
-      container.append(lg);
-    }
     const fitView = DT.panZoom(root, g, dims, focus);
     fit.addEventListener('click', fitView);
     requestAnimationFrame(fitView);

@@ -355,6 +355,7 @@ input[type="number"] { width: 6.5rem; }
 .fault-legend-head { font-weight: 600; margin-bottom: 0.2rem; }
 .fault-legend-row { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; }
 .fault-legend-note { color: var(--muted); margin-top: 0.2rem; }
+.legend-path { display: inline-block; width: 1.4rem; height: 0; border-top: 2px solid var(--x); flex: none; }
 .fault-swatch, .sw {
   display: inline-block; min-width: 1.05rem; padding: 0 0.25rem; border-radius: 3px; text-align: center;
   font: 600 0.72rem/1.1rem var(--mono); color: var(--on-accent); background: var(--muted);
