@@ -569,7 +569,7 @@
    "paths": 21,
    "paths_total": 21,
    "peak_memory_bytes": 113770496,
-   "protocol": "Du24[[19,1,5]]",
+   "protocol": "Du24_[[19,1,5]]_plain",
    "records": 21,
    "sat_max_clauses": 213671,
    "sat_max_vars": 55750,

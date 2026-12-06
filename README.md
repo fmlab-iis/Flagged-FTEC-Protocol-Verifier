@@ -85,7 +85,7 @@ Verdicts on several published flag protocols. Full table on [results page](https
 | CB18 [[45,1,5]] | 0 | 0 | 0 | ✅ |
 | Du24 [[17,1,5]] plain | 0 | 1 circuit (flag) | 3 paths | ❌ |
 | Du24 [[17,1,5]] (parallel flags) | 0 | 2 circuits (flag) | 6 paths | ❌ |
-| Du24 [[19,1,5]] | 0 | 1 circuit (flag) | 0 | ❌ |
+| Du24 [[19,1,5]] plain | 0 | 1 circuit (flag) | 0 | ❌ |
 | LL25 [[17,1,5]] [1,1,1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 | LL25 [[17,1,5]] [2,2,2,1,1]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 | LL25 [[19,1,5]] [1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
