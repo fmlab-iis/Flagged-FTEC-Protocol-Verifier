@@ -550,3 +550,25 @@ section.doc { border-top: 3px solid var(--heavy); }
 .run { border-width: 2px; }
 ol.steps > li::before { border-radius: 0; border-width: 2px; font-weight: 700; }
 .table-scroll td:first-child code { white-space: nowrap; }
+
+/* --- landing: the flow figure plays once when it comes into view ---------- */
+.hero .lede { max-width: 62ch; }
+.flow { position: relative; margin-bottom: clamp(3.5rem, 7vw, 5rem); }
+.flow.anim .a-in { animation: a-in .45s ease-out var(--d, 0s) both; }
+.flow.anim .a-pop { transform-box: fill-box; transform-origin: center; animation: a-pop .4s cubic-bezier(.3, 1.5, .5, 1) var(--d, 0s) both; }
+.flow.anim .a-draw { stroke-dasharray: 1; animation: a-draw var(--t, .6s) ease-in-out var(--d, 0s) both; }
+@keyframes a-in { from { opacity: 0; } }
+@keyframes a-pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes a-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.flow.anim .flow-step:nth-child(1) { --s: 0s; }
+.flow.anim .flow-step:nth-child(3) { --s: 2.6s; }
+.flow.anim .flow-step:nth-child(5) { --s: 5s; }
+.flow.anim .flow-step { animation: a-active 2.6s ease var(--s) both; }
+@keyframes a-active { 0%, 100% { box-shadow: none; } 8%, 85% { box-shadow: 0 0 0 3px var(--z); } }
+.replay {
+  position: absolute; right: 0; top: calc(100% + 0.5rem);
+  font: 600 0.85rem var(--serif); background: none; color: var(--muted);
+  border: 2px solid var(--rule); padding: 0.2rem 0.7rem; cursor: pointer;
+}
+.replay:hover { color: var(--ink); border-color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .flow .a-in, .flow .a-pop, .flow .a-draw, .flow .flow-step { animation: none !important; } }
