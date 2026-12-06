@@ -35,7 +35,7 @@ checks every terminating path as Algorithm 1 does, one
 [CaDiCaL](https://github.com/arminbiere/cadical) query at a time; see
 [The SAT backend](#4-the-sat-backend).
 
-**Website and browser playground:** <https://jtsai1120.github.io/flag-protocol-verifier/>
+**Website and browser playground:** <https://jtsai1120.github.io/Flagged-FTEC-Protocol-Verifier/>
 
 ```
 .fpdl ──► fpdl::Parser ──┬─► code: [[n,k,d]] + generators ──► tau = ⌊(d−1)/2⌋

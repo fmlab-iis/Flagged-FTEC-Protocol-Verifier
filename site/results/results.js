@@ -417,7 +417,7 @@
       })]);
     }
     const blob = new Blob([lines.map(l => l.map(quote).join(',')).join('\n') + '\n'], { type: 'text/csv' });
-    const a = el('a', { href: URL.createObjectURL(blob), download: 'flag-protocol-verifier-results.csv' });
+    const a = el('a', { href: URL.createObjectURL(blob), download: 'flagged-ftec-protocol-verifier-results.csv' });
     document.body.append(a); a.click(); a.remove();
   }
 
