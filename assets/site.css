@@ -452,16 +452,19 @@ dialog.guide::backdrop { background: rgba(16, 21, 29, 0.55); }
 /* step 2: circuit */
 .fc-wire path { stroke: var(--muted); stroke-width: 1.2; fill: none; }
 .fc-lbl text { font: 12px var(--mono); fill: var(--muted); }
-.fc-cz path { stroke: var(--ink); stroke-width: 1.3; }
-.fc-ctl circle { fill: var(--ink); }
-.fc-z rect { fill: var(--panel); stroke: var(--z); stroke-width: 1.5; }
-.fc-zt text { font: 600 12px var(--mono); fill: var(--z); }
-.fc-flag path { stroke: var(--flag); stroke-width: 1.4; fill: none; }
-.fc-flag circle { fill: var(--panel); stroke: var(--flag); stroke-width: 1.4; }
-.fc-flagdot circle { fill: var(--flag); }
-.fc-spread path { stroke: var(--x); stroke-width: 3; opacity: 0.45; fill: none; stroke-linecap: round; }
+.fc-lbl .ket { font-size: 10px; }
+.fc-link { stroke: var(--ink); stroke-width: 1.3; fill: none; }
+.fc-dot { fill: var(--ink); }
+.fc-oplus { fill: var(--panel); stroke: var(--ink); stroke-width: 1.3; }
+.fc-flagg .fc-link { stroke: var(--flag); }
+.fc-flagg .fc-dot { fill: var(--flag); }
+.fc-flagg .fc-oplus { stroke: var(--flag); }
+.fc-meter rect { fill: var(--code-bg); stroke: var(--ink); stroke-width: 1.1; }
+.fc-meter text { font: 10px var(--mono); fill: var(--ink); }
+.fc-spread path { stroke: var(--x); stroke-width: 4; opacity: 0.35; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .fc-fault rect, .fc-hit rect { fill: var(--x); }
 .fc-fault text, .fc-hit text { font: 600 12px var(--mono); fill: var(--on-accent); }
+.fc-hit text { font-size: 11px; }
 .fc-raised rect { fill: color-mix(in srgb, var(--flag) 18%, var(--panel)); stroke: var(--flag); }
 .fc-raised text { font: 600 11px var(--mono); fill: var(--flag); }
 /* step 3: verdicts */

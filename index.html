@@ -63,21 +63,18 @@
     <li class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 40 20"><path d="M2 10 H30"/><path d="M28 4 l9 6 l-9 6z"/></svg></li>
     <li class="flow-step">
       <h2><span class="step">2</span>It tries every fault</h2>
-      <svg viewBox="0 0 320 200" role="img" aria-label="A weight-4 check with a flag qubit. An X fault on the syndrome qubit spreads Z errors to two data qubits and raises the flag.">
-        <g class="fc-wire"><path d="M30 28 H300"/><path d="M30 56 H300"/><path d="M30 84 H300"/><path d="M30 112 H300"/><path d="M30 148 H280"/><path d="M30 180 H280"/></g>
-        <g class="fc-lbl"><text x="8" y="32">d1</text><text x="8" y="60">d2</text><text x="8" y="88">d3</text><text x="8" y="116">d4</text><text x="8" y="152">s</text><text x="8" y="184">f</text></g>
-        <g class="fc-cz"><path d="M62 28 V148"/><path d="M142 56 V148"/><path d="M188 84 V148"/><path d="M250 112 V148"/></g>
-        <g class="fc-ctl"><circle cx="62" cy="148" r="3.6"/><circle cx="142" cy="148" r="3.6"/><circle cx="188" cy="148" r="3.6"/><circle cx="250" cy="148" r="3.6"/></g>
-        <g class="fc-z"><rect x="51" y="17" width="22" height="22" rx="2"/><rect x="131" y="45" width="22" height="22" rx="2"/><rect x="177" y="73" width="22" height="22" rx="2"/><rect x="239" y="101" width="22" height="22" rx="2"/></g>
-        <g class="fc-zt"><text x="62" y="33" text-anchor="middle">Z</text><text x="142" y="61" text-anchor="middle">Z</text><text x="188" y="89" text-anchor="middle">Z</text><text x="250" y="117" text-anchor="middle">Z</text></g>
-        <g class="fc-flag"><path d="M100 148 V190"/><path d="M216 148 V190"/><circle cx="100" cy="180" r="8"/><circle cx="216" cy="180" r="8"/><path d="M92 180 H108"/><path d="M208 180 H224"/></g>
-        <g class="fc-flagdot"><circle cx="100" cy="148" r="3.6"/><circle cx="216" cy="148" r="3.6"/></g>
-        <g class="fc-spread"><path d="M175 148 H250"/><path d="M188 84 H282"/><path d="M250 112 H282"/></g>
-        <g class="fc-fault"><rect x="155" y="138" width="20" height="20" rx="3"/><text x="165" y="153" text-anchor="middle">X</text></g>
-        <g class="fc-hit"><rect x="282" y="74" width="18" height="20" rx="3"/><text x="291" y="89" text-anchor="middle">Z</text><rect x="282" y="102" width="18" height="20" rx="3"/><text x="291" y="117" text-anchor="middle">Z</text></g>
-        <g class="fc-raised"><rect x="270" y="168" width="40" height="24" rx="3"/><text x="290" y="185" text-anchor="middle">f = 1</text></g>
+      <svg viewBox="0 0 320 200" role="img" aria-label="A weight-4 X check measured with four CNOTs and a flag qubit. An X fault on the syndrome qubit spreads through the next CNOTs to data qubits d3 and d4, stays on s, and reaches the flag qubit, which reads 1.">
+        <g class="fc-spread"><path d="M165 142 H292"/><path d="M196 142 V78 H284"/><path d="M252 142 V104 H284"/><path d="M222 142 V176 H264"/></g>
+        <g class="fc-wire"><path d="M40 26 H290"/><path d="M40 52 H290"/><path d="M40 78 H290"/><path d="M40 104 H290"/><path d="M40 142 H264"/><path d="M40 176 H264"/></g>
+        <g class="fc-lbl"><text x="6" y="30">d1</text><text x="6" y="56">d2</text><text x="6" y="82">d3</text><text x="6" y="108">d4</text><text x="6" y="146">s</text><text x="16" y="146" class="ket">|+⟩</text><text x="6" y="180">f</text><text x="16" y="180" class="ket">|0⟩</text></g>
+        <g><path class="fc-link" d="M62 142 V26"/><circle class="fc-dot" cx="62" cy="142" r="3.6"/><circle class="fc-oplus" cx="62" cy="26" r="8"/><path class="fc-link" d="M54 26 H70 M62 18 V34"/><path class="fc-link" d="M132 142 V52"/><circle class="fc-dot" cx="132" cy="142" r="3.6"/><circle class="fc-oplus" cx="132" cy="52" r="8"/><path class="fc-link" d="M124 52 H140 M132 44 V60"/><path class="fc-link" d="M196 142 V78"/><circle class="fc-dot" cx="196" cy="142" r="3.6"/><circle class="fc-oplus" cx="196" cy="78" r="8"/><path class="fc-link" d="M188 78 H204 M196 70 V86"/><path class="fc-link" d="M252 142 V104"/><circle class="fc-dot" cx="252" cy="142" r="3.6"/><circle class="fc-oplus" cx="252" cy="104" r="8"/><path class="fc-link" d="M244 104 H260 M252 96 V112"/></g>
+        <g class="fc-flagg"><path class="fc-link" d="M100 142 V176"/><circle class="fc-dot" cx="100" cy="142" r="3.6"/><circle class="fc-oplus" cx="100" cy="176" r="8"/><path class="fc-link" d="M92 176 H108 M100 168 V184"/><path class="fc-link" d="M222 142 V176"/><circle class="fc-dot" cx="222" cy="142" r="3.6"/><circle class="fc-oplus" cx="222" cy="176" r="8"/><path class="fc-link" d="M214 176 H230 M222 168 V184"/></g>
+        <g class="fc-meter"><rect x="264" y="131" width="28" height="22" rx="2"/><text x="278" y="146" text-anchor="middle">Mx</text><rect x="264" y="165" width="28" height="22" rx="2"/><text x="278" y="180" text-anchor="middle">Mz</text></g>
+        <g class="fc-fault"><rect x="155" y="132" width="20" height="20" rx="3"/><text x="165" y="147" text-anchor="middle">X</text></g>
+        <g class="fc-hit"><rect x="292" y="68" width="18" height="20" rx="3"/><text x="301" y="83" text-anchor="middle">X</text><rect x="292" y="94" width="18" height="20" rx="3"/><text x="301" y="109" text-anchor="middle">X</text><rect x="295" y="132" width="18" height="20" rx="3"/><text x="304" y="147" text-anchor="middle">X</text></g>
+        <g class="fc-raised"><rect x="295" y="166" width="22" height="20" rx="3"/><text x="306" y="181" text-anchor="middle">1</text></g>
       </svg>
-      <p>Each two-qubit gate can fail. Here one fault on the syndrome qubit lands on two data qubits, and the flag qubit catches it. Sets of such errors are kept as decision diagrams, so no run is listed one by one.</p>
+      <p>Each two-qubit gate can fail. Here one X fault on the syndrome qubit <span class="mono">s</span> spreads through the later CNOTs to <span class="mono">d3</span> and <span class="mono">d4</span>, stays on <span class="mono">s</span>, and reaches the flag qubit, which then reads 1. Sets of such errors are kept as decision diagrams, so no run is listed one by one.</p>
     </li>
     <li class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 40 20"><path d="M2 10 H30"/><path d="M28 4 l9 6 l-9 6z"/></svg></li>
     <li class="flow-step">
