@@ -908,7 +908,7 @@ h syn; m[3] = measure syn;
 
   spawnWorker();
 
-  fetch('protocols.json').then(r => r.json()).then(list => {
+  fetch('protocols.json', { cache: 'no-cache' }).then(r => r.json()).then(list => {
     bundled = list;
     for (const p of list) workspaces.set(p.name, { name: p.name, files: { ...p.files }, entry: p.entry, custom: false });
     const saved = load();
