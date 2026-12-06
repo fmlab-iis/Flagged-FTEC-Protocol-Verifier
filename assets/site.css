@@ -495,6 +495,7 @@ dialog.guide::backdrop { background: rgba(16, 21, 29, 0.55); }
 .check svg { width: 100%; max-width: 15rem; height: auto; display: block; margin: 0 auto 0.6rem; }
 .check h3 { font-size: 1.12rem; font-weight: 600; margin: 0 0 0.3rem; text-align: center; }
 .check p { font-size: 0.98rem; color: var(--muted); margin: 0; text-align: center; }
+.check p b { color: var(--ink); }
 .ck-wire path { stroke: var(--muted); stroke-width: 1.1; fill: none; }
 .ck-link path { stroke: var(--ink); stroke-width: 1.2; }
 .ck-dot circle { fill: var(--ink); }
@@ -565,10 +566,4 @@ ol.steps > li::before { border-radius: 0; border-width: 2px; font-weight: 700; }
 .flow.anim .flow-step:nth-child(5) { --s: 5s; }
 .flow.anim .flow-step { animation: a-active 2.6s ease var(--s) both; }
 @keyframes a-active { 0%, 100% { box-shadow: none; } 8%, 85% { box-shadow: 0 0 0 3px var(--z); } }
-.replay {
-  position: absolute; right: 0; top: calc(100% + 0.5rem);
-  font: 600 0.85rem var(--serif); background: none; color: var(--muted);
-  border: 2px solid var(--rule); padding: 0.2rem 0.7rem; cursor: pointer;
-}
-.replay:hover { color: var(--ink); border-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .flow .a-in, .flow .a-pop, .flow .a-draw, .flow .flow-step { animation: none !important; } }
