@@ -257,7 +257,7 @@ window.DecisionTree = (() => {
     return canvas.measureText(text).width;
   }
   const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
-  const SERIF = '"Newsreader", Georgia, serif';
+  const SERIF = '"Archivo", system-ui, sans-serif';
 
   function svg(tag, attrs, parent) {
     const node = document.createElementNS(SVG, tag);
