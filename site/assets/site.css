@@ -1,35 +1,40 @@
 /* Flagged FTEC Protocol Verifier -- site styles.
- * Colour carries meaning: blue is Z (and links), red is X, amber is a flag. */
+ * Colour carries meaning: blue is Z (and links), red is X, amber is a flag.
+ * The three together are the site's mark: the stripe above the title. */
 
 :root {
-  --paper: #f3f5f7;
+  --paper: #fbfaf6;
   --panel: #ffffff;
-  --ink: #172033;
-  --muted: #556074;
-  --rule: #d5dbe3;
-  --code-bg: #e9edf2;
+  --ink: #1a1a1a;
+  --muted: #55524b;
+  --rule: #d9d5ca;
+  --heavy: #1a1a1a;
+  --code-bg: #efede6;
   --z: #1f4fd1;
-  --x: #b4232c;
+  --x: #c62b27;
   --flag: #9a6400;
+  --flag-fill: #e8a317;
   --ok: #1d7a46;
-  --serif: "Newsreader", Georgia, serif;
+  --serif: "Archivo", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --on-accent: #ffffff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #10151d;
-    --panel: #161d27;
-    --ink: #e4e9f0;
-    --muted: #9aa5b5;
-    --rule: #2a3341;
-    --code-bg: #1a222e;
+    --paper: #151514;
+    --panel: #1d1d1b;
+    --ink: #f1efe8;
+    --muted: #a9a59a;
+    --rule: #3a3833;
+    --heavy: #f1efe8;
+    --code-bg: #24231f;
     --z: #86a8ff;
-    --x: #ff8a8e;
-    --flag: #e8b04a;
+    --x: #ff8a85;
+    --flag: #f0b84a;
+    --flag-fill: #f0b84a;
     --ok: #5fd08f;
-    --on-accent: #10151d;
+    --on-accent: #151514;
     color-scheme: dark;
   }
 }
@@ -521,3 +526,27 @@ details.defs .doc-body { margin-top: 1rem; }
   .flow-arrow { justify-self: center; width: 2.2rem; transform: rotate(90deg); }
   .checks { grid-template-columns: 1fr; }
 }
+
+/* --- Pauli-block theme: heavy rules, square corners, bold grotesque -------- */
+body { font-size: 1.08rem; }
+.bar { border-bottom: 3px solid var(--heavy); }
+.bar .home { font-weight: 700; }
+.hero { grid-template-columns: minmax(0, 1fr); }
+.hero h1 { font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; }
+.hero h1::before {
+  content: ""; display: block; width: 15rem; max-width: 60%; height: 1rem; margin-bottom: 1.4rem;
+  background: linear-gradient(90deg, var(--x) 0 33.3%, var(--z) 33.3% 66.6%, var(--flag-fill) 66.6%);
+}
+.hero .lede { max-width: 46ch; }
+.btn { border-width: 2px; border-radius: 0; font-weight: 600; }
+section.doc { border-top: 3px solid var(--heavy); }
+.doc-grid > h2, .center-h { font-weight: 800; letter-spacing: -0.025em; }
+.flow-step { border: 2px solid var(--heavy); border-radius: 0; }
+.flow-step h2 { font-weight: 700; }
+.step, .callout { border-radius: 0; }
+.vcard, .verdict, pre, .shot.framed, dialog.guide, .fault-legend { border-radius: 0; }
+.shot.framed { border: 2px solid var(--heavy); box-shadow: none; }
+.run, .stop, .small-btn, select, input[type="number"], input[type="text"] { border-radius: 0; }
+.run { border-width: 2px; }
+ol.steps > li::before { border-radius: 0; border-width: 2px; font-weight: 700; }
+.table-scroll td:first-child code { white-space: nowrap; }
