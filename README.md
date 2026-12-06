@@ -4,7 +4,7 @@ Checks whether a flagged fault-tolerant quantum error-correction protocol is
 actually fault tolerant, following the paper *Formal Verification of Flagged
 Fault-Tolerant Error Correction Protocols*.
 
-**Browser playground:** <https://jtsai1120.github.io/Flagged-FTEC-Protocol-Verifier/>
+**Browser playground:** <https://fmlab-iis.github.io/Flagged-FTEC-Protocol-Verifier/>
 
 ## What it verifies
 
@@ -38,7 +38,7 @@ There are two verifier backends:
 > Requirement: a C++20 compiler
 
 ```bash
-git clone https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier
+git clone https://github.com/fmlab-iis/Flagged-FTEC-Protocol-Verifier
 cd Flagged-FTEC-Protocol-Verifier
 make          # fetches and builds SPBDD and CaDiCaL, then build/ftec-verify
 make check    # builds and runs the tests
@@ -67,7 +67,7 @@ verdict `FTEC : accepted` or `rejected`.
 
 ## Results
 
-Verdicts on several published flag protocols. Full table on [results page](https://jtsai1120.github.io/Flagged-FTEC-Protocol-Verifier/results/), including run times and memory use.
+Verdicts on several published flag protocols. Full table on [results page](https://fmlab-iis.github.io/Flagged-FTEC-Protocol-Verifier/results/), including run times and memory use.
 
 | Protocol | Circuit validity bug | Protocol validity bug | Correctability bug | FTEC |
 |---|---|---|---|---|
@@ -102,5 +102,5 @@ Protocol sources:
 
 ## Contact
 
-Please [create an issue](https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier/issues)
+Please [create an issue](https://github.com/fmlab-iis/Flagged-FTEC-Protocol-Verifier/issues)
 for bug reports and feature requests, or contact us directly at *jtsai1120@gmail.com*.
