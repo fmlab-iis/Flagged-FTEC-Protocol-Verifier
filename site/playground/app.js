@@ -111,7 +111,30 @@
     if (!mine.length) {
       plist.append(el('p', { className: 'notice', textContent: 'Choose New or Add files to bring your own .fpdl and .qasm files.' }));
     }
-    for (const ws of mine) plist.append(listButton(ws.name, null));
+    for (const ws of mine) {
+      const item = el('div', { className: 'plist-item' });
+      const del = el('button', { type: 'button', className: 'plist-del', textContent: '×', title: 'Delete this protocol' });
+      del.setAttribute('aria-label', 'Delete ' + ws.name);
+      del.addEventListener('click', () => deleteCustom(ws.name));
+      item.append(listButton(ws.name, null), del);
+      plist.append(item);
+    }
+  }
+
+  // Remove one of the user's own protocols from this browser.
+  function deleteCustom(name) {
+    const ws = workspaces.get(name);
+    if (!ws || !ws.custom) return;
+    if (!confirm(`Delete ${name}? Its files are removed from this browser and cannot be recovered.`)) return;
+    flushEditor();
+    workspaces.delete(name);
+    save();
+    if (current === name) {
+      const next = bundled[0] ? bundled[0].name : [...workspaces.keys()][0];
+      if (next) select(next); else { current = null; renderList(); }
+    } else {
+      renderList();
+    }
   }
 
   function listButton(name, p) {
@@ -441,6 +464,58 @@
     if (worker) worker.terminate();
     spawnWorker();
     updateRunButton();
+  }
+
+  // The protocol's own files, .fpdl and .qasm, as one .zip (stored, no
+  // compression), in a folder named after the protocol.
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  const crc32 = bytes => { let c = 0xFFFFFFFF; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let offset = 0;
+    const now = new Date();
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    for (const [path, text] of entries) {
+      const name = enc.encode(path), data = enc.encode(text), crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+      local.setUint16(10, time, true); local.setUint16(12, date, true);
+      local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true);
+      parts.push(local, name, data);
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+      cen.setUint16(12, time, true); cen.setUint16(14, date, true);
+      cen.setUint32(16, crc, true); cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+      cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+      central.push(cen, name);
+      offset += 30 + name.length + data.length;
+    }
+    const size = central.reduce((n, p) => n + p.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, size, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end], { type: 'application/zip' });
+  }
+  function download(blob, filename) {
+    const a = el('a', { href: URL.createObjectURL(blob), download: filename });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function exportProtocol() {
+    flushEditor();
+    const ws = workspaces.get(current);
+    if (!ws) return;
+    const base = (current || 'protocol').replace(/[^\w\[\],.^-]+/g, '_');
+    const files = Object.keys(ws.files).filter(f => /\.(fpdl|qasm)$/i.test(f)).sort((a, b) => /\.fpdl$/i.test(b) - /\.fpdl$/i.test(a) || a.localeCompare(b));
+    if (!files.length) { line('error: this protocol has no .fpdl or .qasm files to export', 'err'); return; }
+    download(zip(files.map(f => [`${base}/${f}`, ws.files[f]])), base + '.zip');
   }
 
   // The protocol as one OpenQASM 3 program (ftec-verify --export-qasm), made
@@ -898,6 +973,7 @@ h syn; m[3] = measure syn;
     if (!localStorage.getItem('fpv-guide-seen')) { guide.showModal(); localStorage.setItem('fpv-guide-seen', '1'); }
   } catch (_) { /* storage blocked: no first-visit guide */ }
   $('export-qasm').addEventListener('click', exportQasm);
+  $('export-protocol').addEventListener('click', exportProtocol);
   entrySel.addEventListener('change', () => { workspaces.get(current).entry = entrySel.value; save(); scheduleTree(0); });
   runBtn.addEventListener('click', run);
   stopBtn.addEventListener('click', stop);

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../assets/site.css?v=20261207g">
+<link rel="stylesheet" href="../assets/site.css?v=20261207i">
 </head>
 <body class="app">
 <header class="bar">
@@ -39,6 +39,7 @@
       <input id="add-files" type="file" multiple accept=".fpdl,.qasm,.txt" hidden>
       <button class="small-btn" id="new-file" type="button">New file</button>
       <button class="small-btn" id="reset" type="button" title="Discard your edits to this protocol">Reset</button>
+      <button class="small-btn" id="export-protocol" type="button" title="Download the .fpdl and every .qasm file of this protocol as one .zip">Export Protocol</button>
       <button class="small-btn" id="export-qasm" type="button" title="Download the protocol as one OpenQASM 3 program: each syndrome-extraction circuit as a subroutine, the decision tree as if / else on their outcomes">Export QASM</button>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Files of this protocol"></div>
@@ -110,6 +111,6 @@
 
 <script src="tree.js?v=20261207g"></script>
 <script src="circuit.js?v=20261207g"></script>
-<script src="app.js?v=20261207h"></script>
+<script src="app.js?v=20261207i"></script>
 </body>
 </html>
