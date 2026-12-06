@@ -50,23 +50,14 @@
     const v = p.verdicts;
     if (!v) { const e = verdictOf(p); return e ? [[e.text, e.good]] : []; }
     if (v.status && v.status !== 'ok' && v.failures === undefined) return [[v.status.replace(/\s*\(.*$/, ''), false]];
+    // Only the problems, in red; a protocol with none shows a green FTEC.
     const out = [];
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    if (v.circuit_valid !== undefined) {
-      out.push(v.circuit_valid
-        ? [v.circuit_warnings ? `circuits valid (${plural(v.circuit_warnings, 'sign warning')})` : 'circuits valid', true]
-        : [`circuits: ${plural(v.circuit_problems, 'problem')}`, false]);
-    }
-    if (v.invalid_paths !== undefined && v.flag_bugs !== undefined) {
-      const bugs = [];
-      if (v.invalid_paths) bugs.push(plural(v.invalid_paths, 'control-flow bug path'));
-      if (v.flag_bugs) bugs.push(plural(v.flag_bugs, 'flag bug'));
-      out.push(bugs.length ? [`protocol not valid (${bugs.join(', ')})`, false] : ['protocol valid', true]);
-    }
-    if (v.failures !== undefined) {
-      out.push(v.failures === 0 ? ['correctable', true]
-        : [`not correctable (${plural(v.failures, 'path')} fail, t = ${v.min_t})`, false]);
-    }
+    if (v.circuit_valid === false) out.push([`circuits: ${plural(v.circuit_problems, 'problem')}`, false]);
+    if (v.invalid_paths) out.push([plural(v.invalid_paths, 'control-flow bug path'), false]);
+    if (v.flag_bugs) out.push([plural(v.flag_bugs, 'flag bug'), false]);
+    if (v.failures) out.push([`not correctable (${plural(v.failures, 'path')}, t = ${v.min_t})`, false]);
+    if (!out.length && v.ftec === 'accepted') out.push(['FTEC', true]);
     return out;
   }
   function circuitsInvalid(p) { return !!(p.verdicts && p.verdicts.circuit_valid === false); }
