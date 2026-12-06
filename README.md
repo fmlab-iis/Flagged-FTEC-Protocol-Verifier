@@ -91,6 +91,14 @@ Verdicts on several published flag protocols.
 | LL25 [[19,1,5]] [1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 | LL25 [[19,1,5]] [2,2,2,1,1,1]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 
+Protocol sources:
+
+- **CR17:** R. Chao and B. W. Reichardt, "Quantum Error Correction with Only Two Extra Qubits," *Phys. Rev. Lett.* 121, 050502 (2018). [doi:10.1103/PhysRevLett.121.050502](https://doi.org/10.1103/PhysRevLett.121.050502)
+- **LL25:** P.-H. Liou and C.-Y. Lai, "Reducing Quantum Error Correction Overhead With Versatile Flag-Sharing Syndrome Extraction Circuits," *IEEE Trans. Quantum Eng.* 6, 1–24 (2025). [doi:10.1109/TQE.2025.3572764](https://doi.org/10.1109/TQE.2025.3572764)
+- **Bha23:** D. Bhatnagar, M. Steinberg, D. Elkouss, C. G. Almudever, and S. Feld, "Low-Depth Flag-Style Syndrome Extraction for Small Quantum Error-Correction Codes," *IEEE QCE 2023*, 63–69. [doi:10.1109/QCE57702.2023.00016](https://doi.org/10.1109/QCE57702.2023.00016)
+- **CB18:** C. Chamberland and M. E. Beverland, "Flag fault-tolerant error correction with arbitrary distance codes," *Quantum* 2, 53 (2018). [doi:10.22331/q-2018-02-08-53](https://doi.org/10.22331/q-2018-02-08-53)
+- **Du24:** C. Du, Z. Ma, Y. Liu, Q. Duan, and Y. Fei, "Parallel Flagged Fault-tolerant Error Correction for Stabilizer Codes of Distance 5," *Adv. Quantum Technol.* 7, 2300291 (2024). [doi:10.1002/qute.202300291](https://doi.org/10.1002/qute.202300291)
+
 The full table, with run times and memory use, is on the [results page](https://jtsai1120.github.io/Flagged-FTEC-Protocol-Verifier/results/).
 
 ## Contact
