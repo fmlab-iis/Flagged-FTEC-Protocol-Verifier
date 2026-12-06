@@ -549,6 +549,7 @@
     window.DecisionTree.render(box, tree, {
       title: title + (tree.chain ? ' · the whole tree is too large to draw, so only this path is shown' : ''),
       highlight: highlightOf(item, witnesses),
+      legend: witnesses.filter(([w]) => w && w.found && w.faults.length).map(([w, label, cls]) => ({ cls, label })),
     });
   }
 
@@ -583,8 +584,7 @@
       if (!circuit) continue;
       const card = el('div', { className: 'tree-view circuit-card' });
       detail.append(card);
-      window.CircuitView.render(card, circuit, { title: `Circuit ${step}: ${e.se} (${circuit.file}), m${step} = ${e.s}` + (e.f ? `, f${step} = ${e.f}` : ''), faults: bySteps.get(step),
-        legend: witnesses.map(([w, label, cls]) => ({ cls, label })) });
+      window.CircuitView.render(card, circuit, { title: `Circuit ${step}: ${e.se} (${circuit.file}), m${step} = ${e.s}` + (e.f ? `, f${step} = ${e.f}` : ''), faults: bySteps.get(step) });
     }
   }
 
@@ -647,8 +647,7 @@
     });
     const card = el('div', { className: 'tree-view circuit-card' });
     container.append(card);
-    window.CircuitView.render(card, circuit, { title, faults, inputs,
-      legend: witnesses.filter(([w]) => w && w.found).map(([w, label, cls]) => ({ cls, label })) });
+    window.CircuitView.render(card, circuit, { title, faults, inputs });
   }
 
   function recordHtml(record) {
@@ -716,7 +715,6 @@
         window.CircuitView.render(box, circuit, {
           title: `${item.se} (${circuit.file})`,
           faults: ((w && w.faults) || []).map(f => ({ instruction: f.instruction, pauli: f.pauli, qubits: f.qubits, cls: 'w0', title: `${f.pauli} on ${f.qubits.join(', ')}` })),
-          legend: [{ cls: 'w0', label: 'fault' }],
         });
       }
       html.push(`<h3>Flag bug: ${esc(item.se)} is not ${item.k}-flag</h3>`,

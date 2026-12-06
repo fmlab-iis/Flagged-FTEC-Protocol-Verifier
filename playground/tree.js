@@ -609,6 +609,31 @@ window.DecisionTree = (() => {
         focus = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       }
     }
+    // Legend, top right: what the highlighted path and the badges mean.
+    if (opts.legend) {
+      const lg = document.createElement('div');
+      lg.className = 'fault-legend';
+      const row = (sw, text) => {
+        const r = document.createElement('div');
+        r.className = 'fault-legend-row';
+        r.append(sw, document.createTextNode(text));
+        lg.append(r);
+      };
+      const line = document.createElement('span');
+      line.className = 'legend-path';
+      row(line, 'the failing path, with the outcomes it reads');
+      for (const { cls, label } of opts.legend) {
+        const sw = document.createElement('span');
+        sw.className = 'fault-swatch ' + (cls || '');
+        sw.textContent = label;
+        row(sw, `a circuit where ${label}’s faults happen`);
+      }
+      const note = document.createElement('div');
+      note.className = 'fault-legend-note';
+      note.textContent = 'The circuits below show each fault on its gate.';
+      lg.append(note);
+      container.append(lg);
+    }
     const fitView = panZoom(root, g, dims, focus);
     fit.addEventListener('click', fitView);
     requestAnimationFrame(fitView);
