@@ -91,9 +91,6 @@ Verdicts on several published flag protocols.
 | LL25 [[19,1,5]] [1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 | LL25 [[19,1,5]] [2,2,2,1,1,1]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 
-For the two protocols with invalid circuits, the other columns come from
-verifying the circuits as written (`--skip-circuit-check`).
-
 The full table, with run times and memory use, is on the [results page](https://jtsai1120.github.io/Flagged-FTEC-Protocol-Verifier/results/).
 
 ## Contact
