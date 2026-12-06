@@ -1,4 +1,4 @@
-# Flag protocol verifier
+# Flagged FTEC Protocol Verifier
 
 Checks whether a flag fault-tolerant error-correction protocol is actually
 fault tolerant.
