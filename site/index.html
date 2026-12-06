@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=20261206">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -74,7 +74,7 @@
         <g class="fc-hit"><rect x="292" y="68" width="18" height="20" rx="3"/><text x="301" y="83" text-anchor="middle">X</text><rect x="292" y="94" width="18" height="20" rx="3"/><text x="301" y="109" text-anchor="middle">X</text><rect x="295" y="132" width="18" height="20" rx="3"/><text x="304" y="147" text-anchor="middle">X</text></g>
         <g class="fc-raised"><rect x="295" y="166" width="22" height="20" rx="3"/><text x="306" y="181" text-anchor="middle">1</text></g>
       </svg>
-      <p>Each two-qubit gate can fail. Here one X fault on the syndrome qubit <span class="mono">s</span> spreads through the later CNOTs to <span class="mono">d3</span> and <span class="mono">d4</span>, stays on <span class="mono">s</span>, and reaches the flag qubit, which then reads 1. Sets of such errors are kept as decision diagrams, so no run is listed one by one.</p>
+      <p>Faults that happen at circuit locations may generate errors, which gate propagation may turn into a high-weight error. Here an X error on the syndrome qubit <span class="mono">s</span> propagates through the later CNOTs to <span class="mono">d3</span> and <span class="mono">d4</span>, stays on <span class="mono">s</span>, and reaches the flag qubit, which then reads 1.</p>
     </li>
     <li class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 40 20"><path d="M2 10 H30"/><path d="M28 4 l9 6 l-9 6z"/></svg></li>
     <li class="flow-step">
