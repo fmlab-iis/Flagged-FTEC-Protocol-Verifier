@@ -14,6 +14,7 @@
   --ok: #1d7a46;
   --serif: "Newsreader", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --on-accent: #ffffff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -28,6 +29,7 @@
     --x: #ff8a8e;
     --flag: #e8b04a;
     --ok: #5fd08f;
+    --on-accent: #10151d;
     color-scheme: dark;
   }
 }
@@ -75,6 +77,8 @@ pre code { background: none; padding: 0; font-size: 0.82rem; }
 .bar .gh { margin-left: auto; color: var(--muted); }
 
 /* --- landing ------------------------------------------------------------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
 
 .hero {
@@ -161,7 +165,8 @@ footer.site a { color: var(--muted); }
 @media (max-width: 860px) {
   .bar nav a.sec { display: none; }
   .hero { grid-template-columns: 1fr; }
-  .doc-grid { grid-template-columns: 1fr; gap: 1rem; }
+  .doc-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .doc-body code { overflow-wrap: anywhere; }
 }
 
 /* --- playgrounds ---------------------------------------------------------- */
@@ -251,7 +256,12 @@ input[type="number"] { width: 6.5rem; }
 .console .bad { color: var(--x); font-weight: 600; }
 .console .good { color: var(--ok); font-weight: 600; }
 .tree-view { flex: none; display: flex; flex-direction: column; height: calc(100vh - 7rem); min-height: 20rem; position: sticky; top: 0; background: var(--panel); }
-.tree-view[hidden], .console[hidden] { display: none; }
+.tree-view[hidden], .console[hidden], .tree-pane[hidden] { display: none; }
+.tree-pane { flex: none; display: flex; flex-direction: column; height: calc(100vh - 9.4rem); min-height: 22rem; position: sticky; top: 0; }
+.tree-pane > .tree-view { flex: 1; height: auto; min-height: 0; position: static; }
+.tree-view.stale .tree-svg { opacity: 0.35; }
+.tree-note { margin: 0; padding: 0.45rem 0.9rem; font-size: 0.88rem; color: var(--muted); border-bottom: 1px solid var(--rule); background: var(--paper); }
+.tree-note[data-state="error"] { color: var(--x); }
 .tree-head { display: flex; align-items: center; gap: 0.8rem; padding: 0.45rem 0.9rem; border-bottom: 1px solid var(--rule); font-size: 0.9rem; color: var(--muted); }
 .tree-head span { flex: 1; }
 .tree-too-large { padding: 0.9rem; color: var(--flag); }
@@ -330,7 +340,31 @@ input[type="number"] { width: 6.5rem; }
 .cex-detail table.rounds { font-size: 0.85rem; border-collapse: collapse; }
 .cex-detail table.rounds td, .cex-detail table.rounds th { padding: 0.1rem 0.7rem 0.1rem 0; text-align: left; font-weight: normal; color: var(--muted); }
 .cex-detail table.rounds td { color: var(--ink); }
-.tree-view.circuit-card { height: 19rem; position: static; min-height: 0; margin: 0.6rem 0; border: 1px solid var(--rule); }
+.tree-view.circuit-card { height: 19rem; position: relative; top: auto; min-height: 0; margin: 0.6rem 0; border: 1px solid var(--rule); }
+.cex-visual > .tree-view.inner { position: relative; }
+.fault-legend {
+  position: absolute; top: 2.7rem; right: 0.6rem; z-index: 2; max-width: 15rem;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 0.35rem 0.55rem; font-size: 0.8rem; line-height: 1.35; pointer-events: none;
+}
+.fault-legend-head { font-weight: 600; margin-bottom: 0.2rem; }
+.fault-legend-row { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; }
+.fault-legend-note { color: var(--muted); margin-top: 0.2rem; }
+.fault-swatch, .sw {
+  display: inline-block; min-width: 1.05rem; padding: 0 0.25rem; border-radius: 3px; text-align: center;
+  font: 600 0.72rem/1.1rem var(--mono); color: var(--on-accent); background: var(--muted);
+}
+.fault-swatch.w1, .sw.w1 { background: var(--z); }
+.fault-swatch.w2, .sw.w2 { background: var(--flag); }
+.fault-swatch.w0, .sw.w0 { background: var(--x); }
+.cex-detail .lead { font-size: 0.98rem; }
+.cex-detail ul.execs { list-style: none; padding: 0; margin: 0.4rem 0; }
+.cex-detail li.exec { margin: 0.3rem 0; line-height: 1.55; }
+.cex-detail li.exec .arrow { color: var(--muted); font-style: italic; }
+.cex-detail .record { color: var(--muted); }
+.cex-detail section.cond { border-top: 1px solid var(--rule); padding-top: 0.4rem; margin-top: 0.8rem; }
+.cex-detail section.cond h4 { display: flex; align-items: baseline; gap: 0.45rem; }
+.cex-detail .no { color: var(--x); font-weight: 600; }
 .status { font-size: 0.9rem; color: var(--muted); }
 .status.running { color: var(--flag); }
 
@@ -352,3 +386,135 @@ details.ref td:first-child { font-family: var(--mono); font-size: 0.78rem; white
   textarea.editor { min-height: 18rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* --- playground: step numbers and the guide ---------------------------------- */
+.step {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.35rem; height: 1.35rem; margin-right: 0.45rem; border-radius: 50%;
+  background: var(--z); color: var(--on-accent); font: 600 0.78rem/1 var(--serif);
+}
+.pane-head h2 { display: inline-flex; align-items: center; }
+.pane-head .step + .run { margin-left: -0.1rem; }
+.bar .help-btn { margin-left: auto; align-self: center; }
+.bar .help-btn + .gh { margin-left: 0; }
+dialog.guide {
+  width: min(64rem, 94vw); max-height: 92vh; border: 1px solid var(--rule); border-radius: 6px;
+  padding: 0; background: var(--panel); color: var(--ink);
+}
+dialog.guide::backdrop { background: rgba(16, 21, 29, 0.55); }
+.guide-head { display: flex; align-items: center; justify-content: space-between; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--rule); }
+.guide-head h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.shot { position: relative; margin: 0; border-bottom: 1px solid var(--rule); }
+.shot img { display: block; width: 100%; height: auto; }
+.callout {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 2rem; height: 2rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--z); color: var(--on-accent); font: 600 1.05rem/1 var(--serif);
+  box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--z);
+}
+.guide-steps { margin: 0; padding: 0.9rem 1.2rem 1.1rem 2.6rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 2rem; font-size: 0.98rem; }
+.guide-steps li::marker { font-weight: 600; color: var(--z); }
+@media (max-width: 720px) { .guide-steps { grid-template-columns: 1fr; } }
+
+/* --- landing: the three-step flow ---------------------------------------------- */
+.hero { display: block; padding: clamp(2.5rem, 6vw, 4.5rem) 0 clamp(1.5rem, 3vw, 2.4rem); max-width: 50rem; }
+.hero .lede { max-width: 44ch; }
+.flow { margin: 0 0 clamp(2rem, 5vw, 3.5rem); }
+.flow-steps {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) 2.2rem minmax(0, 1fr) 2.2rem minmax(0, 1fr); align-items: start;
+}
+.flow-step {
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 1rem 1.1rem 1.1rem; min-height: 100%;
+}
+.flow-step h2 { display: flex; align-items: center; font-size: 1.12rem; font-weight: 600; margin: 0 0 0.6rem; }
+.flow-step > svg { width: 100%; height: auto; display: block; margin: 0.2rem 0 0.6rem; }
+.flow-step p { font-size: 0.95rem; line-height: 1.5; color: var(--muted); margin: 0; }
+.flow-arrow { align-self: center; padding: 0 0.25rem; }
+.flow-arrow svg { width: 100%; height: auto; }
+.flow-arrow path:first-child { stroke: var(--muted); stroke-width: 2; fill: none; }
+.flow-arrow path + path { fill: var(--muted); }
+/* step 1: tree */
+.ft-edge path { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.ft-arrow path { fill: var(--muted); }
+.ft-start { fill: color-mix(in srgb, var(--x) 12%, var(--panel)); stroke: var(--x); stroke-width: 1.3; }
+.ft-af { fill: color-mix(in srgb, var(--flag) 12%, var(--panel)); stroke: var(--flag); stroke-width: 1.3; }
+.ft-ta { fill: color-mix(in srgb, var(--z) 11%, var(--panel)); stroke: var(--z); stroke-width: 1.3; }
+.ft-dec { fill: color-mix(in srgb, var(--ok) 13%, var(--panel)); stroke: var(--ok); stroke-width: 1.3; }
+.ft-t { font: 600 11px var(--serif); fill: var(--ink); }
+.ft-t.small { font-size: 10px; }
+.ft-mono { font: 11px var(--mono); fill: var(--ink); }
+.ft-guard { font: 11px var(--serif); fill: var(--muted); }
+.ft-dots { font: 16px var(--serif); fill: var(--muted); }
+.ft-file rect { fill: var(--code-bg); stroke: var(--rule); }
+.ft-file text { font: 10.5px var(--mono); fill: var(--ink); }
+/* step 2: circuit */
+.fc-wire path { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.fc-lbl text { font: 12px var(--mono); fill: var(--muted); }
+.fc-cz path { stroke: var(--ink); stroke-width: 1.3; }
+.fc-ctl circle { fill: var(--ink); }
+.fc-z rect { fill: var(--panel); stroke: var(--z); stroke-width: 1.5; }
+.fc-zt text { font: 600 12px var(--mono); fill: var(--z); }
+.fc-flag path { stroke: var(--flag); stroke-width: 1.4; fill: none; }
+.fc-flag circle { fill: var(--panel); stroke: var(--flag); stroke-width: 1.4; }
+.fc-flagdot circle { fill: var(--flag); }
+.fc-spread path { stroke: var(--x); stroke-width: 3; opacity: 0.45; fill: none; stroke-linecap: round; }
+.fc-fault rect, .fc-hit rect { fill: var(--x); }
+.fc-fault text, .fc-hit text { font: 600 12px var(--mono); fill: var(--on-accent); }
+.fc-raised rect { fill: color-mix(in srgb, var(--flag) 18%, var(--panel)); stroke: var(--flag); }
+.fc-raised text { font: 600 11px var(--mono); fill: var(--flag); }
+/* step 3: verdicts */
+.verdicts { display: grid; gap: 0.6rem; margin: 0.2rem 0 0.7rem; }
+.vcard { border: 1px solid var(--rule); border-left-width: 4px; border-radius: 4px; padding: 0.55rem 0.7rem; font-size: 0.93rem; line-height: 1.45; }
+.vcard.ok { border-left-color: var(--ok); }
+.vcard.ok b { color: var(--ok); }
+.vcard.bad { border-left-color: var(--x); }
+.vcard.bad b { color: var(--x); }
+.vcard svg { display: block; width: 100%; height: auto; margin: 0.45rem 0; }
+.vp-edge path { stroke: var(--x); stroke-width: 2; fill: none; }
+.vp-node { fill: color-mix(in srgb, var(--x) 10%, var(--panel)); stroke: var(--x); stroke-width: 1.6; }
+.vp-t { font: 600 10px var(--serif); fill: var(--ink); }
+.vp-mono { font: 10px var(--mono); fill: var(--ink); }
+.vp-e1 rect { fill: var(--z); } .vp-e2 rect { fill: var(--flag); }
+.vp-e1 text, .vp-e2 text { font: 600 8.5px var(--serif); fill: var(--on-accent); }
+.vp-why { font: italic 10.5px var(--serif); fill: var(--x); }
+
+/* --- landing: the three checks ------------------------------------------------- */
+.center-h { text-align: center; font-size: 1.7rem; font-weight: 500; letter-spacing: -0.01em; margin: 0 0 1.6rem; }
+.center-p { text-align: center; margin: 1.4rem 0 0; }
+.checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2.4rem); }
+.check svg { width: 100%; max-width: 15rem; height: auto; display: block; margin: 0 auto 0.6rem; }
+.check h3 { font-size: 1.12rem; font-weight: 600; margin: 0 0 0.3rem; text-align: center; }
+.check p { font-size: 0.98rem; color: var(--muted); margin: 0; text-align: center; }
+.ck-wire path { stroke: var(--muted); stroke-width: 1.1; fill: none; }
+.ck-link path { stroke: var(--ink); stroke-width: 1.2; }
+.ck-dot circle { fill: var(--ink); }
+.ck-box rect { fill: var(--panel); stroke: var(--z); stroke-width: 1.3; }
+.ck-bt text { font: 600 10px var(--mono); fill: var(--z); }
+.ck-meter { fill: var(--code-bg); stroke: var(--ink); }
+.ck-mt { font: 10px var(--mono); fill: var(--ink); }
+.ck-ok { fill: color-mix(in srgb, var(--ok) 15%, var(--panel)); stroke: var(--ok); stroke-width: 1.4; }
+.ck-tick { fill: none; stroke: var(--ok); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ck-syn { fill: var(--code-bg); stroke: var(--rule); }
+.ck-cap { font: italic 11px var(--serif); fill: var(--muted); }
+.ck-e1 rect { fill: var(--z); } .ck-e2 rect { fill: var(--flag); }
+.ck-e1 text, .ck-e2 text { font: 600 11px var(--serif); fill: var(--on-accent); }
+.ck-bad { stroke: var(--x); stroke-width: 2; stroke-dasharray: 3 3; }
+.ck-badt { font: 600 11px var(--serif); fill: var(--x); }
+.ck-tedge path { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.ck-tstart { fill: color-mix(in srgb, var(--x) 12%, var(--panel)); stroke: var(--x); stroke-width: 1.3; }
+.ck-tnode { fill: color-mix(in srgb, var(--z) 11%, var(--panel)); stroke: var(--z); stroke-width: 1.3; }
+.ck-tstop { fill: color-mix(in srgb, var(--ok) 13%, var(--panel)); stroke: var(--ok); stroke-width: 1.3; }
+.ck-tq { font: 600 13px var(--serif); fill: var(--ok); }
+details.defs { margin: 1.8rem auto 0; max-width: 70ch; }
+details.defs summary { cursor: pointer; font-weight: 600; text-align: center; color: var(--z); }
+details.defs .doc-body { margin-top: 1rem; }
+.shot.framed { border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; box-shadow: 0 1px 0 var(--rule); }
+.guide-steps.wide { padding: 1.1rem 0 0 1.4rem; font-size: 1.02rem; }
+
+@media (max-width: 960px) {
+  .flow-steps { grid-template-columns: 1fr; gap: 0.4rem; }
+  .flow-arrow { justify-self: center; width: 2.2rem; transform: rotate(90deg); }
+  .checks { grid-template-columns: 1fr; }
+}

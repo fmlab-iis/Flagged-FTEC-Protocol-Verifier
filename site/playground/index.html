@@ -18,13 +18,14 @@
     <a href="./" aria-current="page">Playground</a>
     <a href="../results/">Results</a>
   </nav>
+  <button class="small-btn help-btn" id="help" type="button" aria-haspopup="dialog">How to use</button>
   <a class="gh" href="https://github.com/jtsai1120/flag-protocol-verifier">GitHub</a>
 </header>
 
 <main class="app-main" id="main">
   <aside class="pane" aria-label="Protocols">
     <div class="pane-head">
-      <h2>Protocols</h2>
+      <h2><span class="step" aria-hidden="true">1</span>Pick a protocol</h2>
       <span class="spacer"></span>
       <button class="small-btn" id="new-protocol" type="button" title="Start an empty protocol of your own">New</button>
     </div>
@@ -33,7 +34,7 @@
 
   <section class="pane" aria-label="Files">
     <div class="pane-head">
-      <h2 id="ws-title">—</h2>
+      <span class="step" aria-hidden="true" title="Edit its files">2</span><h2 id="ws-title">—</h2>
       <span class="spacer"></span>
       <label class="small-btn" for="add-files" title="Add .fpdl and .qasm files from your computer">Add files</label>
       <input id="add-files" type="file" multiple accept=".fpdl,.qasm,.txt" hidden>
@@ -56,7 +57,6 @@
         </select>
       </label>
       <label title="Stop at the first unprotected record or the first record no condition can settle. An invalid circuit stops the run anyway; flag bugs need the whole run and are not checked after an early stop."><input type="checkbox" id="first"> Stop at first failure</label>
-      <label title="Draw the decision tree of the protocol instead of verifying it"><input type="checkbox" id="tree"> Show decision tree only</label>
       <label title="Verify the circuits as written, even if they are not valid"><input type="checkbox" id="skip-se"> Skip the circuit check</label>
       <label title="Start every run from an error-free input (r = 0)"><input type="checkbox" id="no-input"> No input errors</label>
     </div>
@@ -66,16 +66,20 @@
   <section class="pane out" aria-label="Output">
     <div class="col-resizer" id="col-resizer" role="separator" aria-orientation="vertical" aria-label="Resize the files and output panes" tabindex="0" title="Drag to resize; double-click to reset"></div>
     <div class="pane-head">
-      <button class="run" id="run" type="button" disabled>Verify</button>
+      <span class="step" aria-hidden="true">3</span><button class="run" id="run" type="button" disabled>Verify</button>
       <button class="stop" id="stop" type="button" disabled>Stop</button>
       <span class="status" id="status" role="status">Loading the verifier…</span>
     </div>
-    <div class="out-tabs" id="out-tabs" role="tablist" hidden>
-      <button type="button" role="tab" data-view="console" aria-selected="true">Console</button>
-      <button type="button" role="tab" data-view="cex" aria-selected="false">Counterexamples <span id="cex-count"></span></button>
+    <div class="out-tabs" id="out-tabs" role="tablist">
+      <button type="button" role="tab" data-view="tree" aria-selected="true" title="The decision tree of the protocol you are editing, redrawn as you type">Decision tree</button>
+      <button type="button" role="tab" data-view="console" aria-selected="false">Console</button>
+      <button type="button" role="tab" data-view="cex" aria-selected="false" id="cex-tab" hidden>Counterexamples <span id="cex-count"></span></button>
     </div>
-    <pre class="console" id="console" aria-live="polite"></pre>
-    <div class="tree-view" id="tree-view" hidden></div>
+    <div class="tree-pane" id="tree-pane">
+      <p class="tree-note" id="tree-note" role="status" hidden></p>
+      <div class="tree-view" id="tree-view"></div>
+    </div>
+    <pre class="console" id="console" aria-live="polite" hidden></pre>
     <div class="cex-view" id="cex-view" hidden>
       <div class="cex-bar"><label>Counterexample <select id="cex-select"></select></label></div>
       <div class="cex-visual" id="cex-visual"></div>
@@ -84,6 +88,26 @@
     </div>
   </section>
 </main>
+
+<dialog class="guide" id="guide" aria-labelledby="guide-title">
+  <div class="guide-head">
+    <h2 id="guide-title">The playground in four steps</h2>
+    <button class="small-btn" id="guide-close" type="button">Close</button>
+  </div>
+  <figure class="shot">
+    <img src="../assets/playground-guide.webp" alt="The playground: protocol list on the left, the files of the chosen protocol in the middle, and on the right the decision tree with a counterexample path drawn in red above its explanation." width="1440" height="900">
+    <span class="callout" style="left:17%;top:40%">1</span>
+    <span class="callout" style="left:47%;top:47%">2</span>
+    <span class="callout" style="left:79%;top:9.3%">3</span>
+    <span class="callout" style="left:92%;top:31%">4</span>
+  </figure>
+  <ol class="guide-steps">
+    <li><b>Pick a protocol</b> from the list, or press New to write your own.</li>
+    <li><b>Edit</b> its <code>.fpdl</code> program and <code>.qasm</code> circuits. The decision tree on the right redraws as you type.</li>
+    <li><b>Verify.</b> Distance-3 protocols finish at once; the console shows each check.</li>
+    <li><b>Open a counterexample.</b> The failing path lights up in the tree, and the circuits show where each fault happens.</li>
+  </ol>
+</dialog>
 
 <script src="tree.js"></script>
 <script src="circuit.js"></script>
