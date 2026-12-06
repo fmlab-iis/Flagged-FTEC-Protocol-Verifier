@@ -71,26 +71,25 @@ Verdicts on several published flag protocols.
 
 | Protocol | Circuit validity bug | Protocol validity bug | Correctability bug | FTEC |
 |---|---|---|---|---|
-| CR17 [[5,1,3]] | 0 | 0 | 0 | accepted |
-| LL25 [[5,1,3]] [1,1,1,1]^T | 0 | 0 | 0 | accepted |
-| LL25 [[5,1,3]] [2,2] | 7 (5 determinism, 2 correctness) | 0 | 1 path | rejected |
-| LL25 [[5,1,3]] [2,2]^T | 8 (8 determinism) | 0 | 1 path | rejected |
-| Bha23 [[5,1,3]] | 0 | 8 paths (control-flow) | 0 | rejected |
-| Bha23 [[7,1,3]] fig5 | 0 | 6 paths (control-flow) | 0 | rejected |
-| Bha23 [[7,1,3]] fig6 | 0 | 0 | 0 | accepted |
-| CB18 [[17,1,5]] | 0 | 0 | 0 | accepted |
-| CB18 [[25,1,5]] | 0 | 0 | 0 | accepted |
-| CB18 [[30,1,5]] | 0 | 0 | 0 | accepted |
-| CB18 [[35,1,5]] | 0 | 0 | 0 | accepted |
-| CB18 [[45,1,5]] | 0 | 0 | 0 | accepted |
-| CB18 [[49,1,7]] | — | — | — | out of memory |
-| Du24 [[17,1,5]] plain | 0 | 1 circuit (flag) | 3 paths | rejected |
-| Du24 [[17,1,5]] (parallel flags) | 0 | 2 circuits (flag) | 6 paths | rejected |
-| Du24 [[19,1,5]] | 0 | 1 circuit (flag) | 0 | rejected |
-| LL25 [[17,1,5]] [1,1,1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | rejected |
-| LL25 [[17,1,5]] [2,2,2,1,1]^T | 0 | 1 path (control-flow) | 0 | rejected |
-| LL25 [[19,1,5]] [1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | rejected |
-| LL25 [[19,1,5]] [2,2,2,1,1,1]^T | 0 | 1 path (control-flow) | 0 | rejected |
+| CR17 [[5,1,3]] | 0 | 0 | 0 | ✅ |
+| LL25 [[5,1,3]] [1,1,1,1]^T | 0 | 0 | 0 | ✅ |
+| LL25 [[5,1,3]] [2,2] | 7 (5 determinism, 2 correctness) | 0 | 1 path | ❌ |
+| LL25 [[5,1,3]] [2,2]^T | 8 (8 determinism) | 0 | 1 path | ❌ |
+| Bha23 [[5,1,3]] | 0 | 8 paths (control-flow) | 0 | ❌ |
+| Bha23 [[7,1,3]] fig5 | 0 | 6 paths (control-flow) | 0 | ❌ |
+| Bha23 [[7,1,3]] fig6 | 0 | 0 | 0 | ✅ |
+| CB18 [[17,1,5]] | 0 | 0 | 0 | ✅ |
+| CB18 [[25,1,5]] | 0 | 0 | 0 | ✅ |
+| CB18 [[30,1,5]] | 0 | 0 | 0 | ✅ |
+| CB18 [[35,1,5]] | 0 | 0 | 0 | ✅ |
+| CB18 [[45,1,5]] | 0 | 0 | 0 | ✅ |
+| Du24 [[17,1,5]] plain | 0 | 1 circuit (flag) | 3 paths | ❌ |
+| Du24 [[17,1,5]] (parallel flags) | 0 | 2 circuits (flag) | 6 paths | ❌ |
+| Du24 [[19,1,5]] | 0 | 1 circuit (flag) | 0 | ❌ |
+| LL25 [[17,1,5]] [1,1,1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
+| LL25 [[17,1,5]] [2,2,2,1,1]^T | 0 | 1 path (control-flow) | 0 | ❌ |
+| LL25 [[19,1,5]] [1,1,1,...]^T | 0 | 1 path (control-flow) | 0 | ❌ |
+| LL25 [[19,1,5]] [2,2,2,1,1,1]^T | 0 | 1 path (control-flow) | 0 | ❌ |
 
 For the two protocols with invalid circuits, the other columns come from
 verifying the circuits as written (`--skip-circuit-check`).
