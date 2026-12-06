@@ -25,9 +25,7 @@
 <main id="main" class="results-main">
   <div class="results-head">
     <h1>Results</h1>
-    <p class="lede-sm">Every bundled protocol, verified natively with input errors (<i>r</i> + <i>s</i> ≤ <i>t</i>) and all three checks: circuit validity, protocol validity and correctability. Rows are protocols; choose the columns below. Each run is its own process, so its peak memory is its own.</p>
-    <p class="meta-line">Machine: a KVM virtual machine with an Intel Xeon processor at 2.10 GHz, 2 vCPU (2 cores, 1 thread per core) and 7.8 GiB of memory, of which about 5.7 GiB is available to the runs. The verifier is single-threaded; two runs go in parallel, one per vCPU.</p>
-    <p class="meta-line" id="meta-line">Loading results…</p>
+    <p class="meta-line">Intel Xeon processor at 2.10 GHz, 7.8 GiB memory.<br><span id="meta-line">Loading results…</span></p>
   </div>
 
   <details class="picker" id="picker">
@@ -41,7 +39,6 @@
         <button class="small-btn" type="button" id="csv">Download CSV</button>
       </span>
     </summary>
-    <p class="picker-note">Tick a measure under a run configuration to add it as a column. The four methods answer the final E1E2 query of correctability differently and give the same verdicts. A ticked column is placed in the order of the checks (circuit validity, protocol validity, correctability, then whole-run measures); drag a column by its ⠿ grip to move it anywhere. Click a column heading to sort.</p>
     <div class="table-scroll">
       <table class="matrix" id="matrix"></table>
     </div>
@@ -51,14 +48,9 @@
     <div class="table-scroll">
       <table class="results" id="results"></table>
     </div>
-    <dl class="defs" id="defs"></dl>
   </section>
 </main>
 
-<footer class="site">
-  <span>Measured on an Intel Xeon at 2.10 GHz, 2 vCPU, 7.8 GiB, with two single-threaded runs in parallel; times are wall-clock seconds inside the verifier.</span>
-  <a href="https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier/blob/main/tools/site_bench.py">How the data are collected</a>
-</footer>
 
 <script src="results.js"></script>
 </body>

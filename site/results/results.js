@@ -5,11 +5,11 @@
   'use strict';
 
   const CONFIGS = [
-    { id: 'table', label: 'table' },
-    { id: 'image', label: 'image' },
-    { id: 'square', label: 'square' },
-    { id: 'bruteforce', label: 'bruteforce' },
-    { id: 'sat', label: 'SAT backend' },
+    { id: 'table', label: 'BDD (table)', backend: 'bdd' },
+    { id: 'image', label: 'BDD (image)', backend: 'bdd' },
+    { id: 'square', label: 'BDD (square)', backend: 'bdd' },
+    { id: 'bruteforce', label: 'BDD (bruteforce)', backend: 'bdd' },
+    { id: 'sat', label: 'SAT', backend: 'sat' },
   ];
   const DEFAULT_COLS = ['circuit@table', 'control@table', 'correctable@table', 'total_s@table'];
   // Past this many columns the table keeps every cell on one line and scrolls
@@ -41,15 +41,15 @@
     { group: 'Time', key: 'correctability_s', label: 'Correctability time', kind: 'time',
       get: r => num(r.traversal_s) === null ? null : Math.max(0, r.traversal_s - (r.validity_s || 0)),
       def: 'The traversal without the validity checks: state propagation, fault injection, measurement splitting and the final E1E2 query.' },
-    { group: 'Time', key: 'fqcv_s', label: 'E1E2 query time', kind: 'time',
+    { group: 'Time', key: 'fqcv_s', backend: 'bdd', label: 'E1E2 query time', kind: 'time',
       get: r => num(r.fqcv_s),
       def: 'Only the final query of correctability (SPBDD’s find_qec_cond_violation), the part the four methods do differently.' },
-    { group: 'Time', key: 'pre_fqcv_s', label: 'Propagation time', kind: 'time',
+    { group: 'Time', key: 'pre_fqcv_s', backend: 'bdd', label: 'Propagation time', kind: 'time',
       get: r => num(r.pre_fqcv_s),
       def: 'Correctability time minus the E1E2 query: everything before the final query.' },
-    { group: 'Time', key: 'validity_facts_s', label: 'Conditions 1 & 3 time', kind: 'time', validity: true,
+    { group: 'Time', key: 'validity_facts_s', backend: 'bdd', label: 'Conditions 1 & 3 time', kind: 'time', validity: true,
       get: r => num(r.validity_facts_s), def: 'The semantic control-flow conditions, read off each terminal state.' },
-    { group: 'Time', key: 'flag_condition_s', label: 'Flag condition time', kind: 'time', validity: true,
+    { group: 'Time', key: 'flag_condition_s', backend: 'bdd', label: 'Flag condition time', kind: 'time', validity: true,
       get: r => num(r.flag_condition_s), def: 'Running circuits alone with up to k faults, for Condition 2.' },
     { group: 'Time', key: 'expansion_s', label: 'Expansion time', kind: 'time',
       get: r => num(r.expansion_s), def: 'Symbolic expansion of the FPDL control flow into paths.' },
@@ -60,11 +60,11 @@
       get: r => num(r.peak_memory_bytes), def: 'Peak resident memory of the whole run.' },
     { group: 'Memory', key: 'circuit_peak_bytes', label: 'Peak after circuit check', kind: 'mem',
       get: r => num(r.circuit_peak_bytes), def: 'Peak resident memory when the circuit check has finished (before any decision diagram for correctability).' },
-    { group: 'Memory', key: 'fqcv_rss_growth_bytes', label: 'E1E2 query memory', kind: 'mem',
+    { group: 'Memory', key: 'fqcv_rss_growth_bytes', backend: 'bdd', label: 'E1E2 query memory', kind: 'mem',
       get: r => num(r.fqcv_rss_growth_bytes), def: 'The largest growth of resident memory during one E1E2 query.' },
-    { group: 'Memory', key: 'validity_rss_growth_bytes', label: 'Validity memory', kind: 'mem', validity: true,
+    { group: 'Memory', key: 'validity_rss_growth_bytes', backend: 'bdd', label: 'Validity memory', kind: 'mem', validity: true,
       get: r => num(r.validity_rss_growth_bytes), def: 'The largest growth of resident memory during one validity call.' },
-    { group: 'Memory', key: 'diagram_peak', label: 'Peak BDD nodes', kind: 'count',
+    { group: 'Memory', key: 'diagram_peak', backend: 'bdd', label: 'Peak BDD nodes', kind: 'count',
       get: r => num(r.diagram_peak), def: 'The largest number of live BuDDy nodes.' },
 
     { group: 'Verdict', key: 'ftec', label: 'FTEC', kind: 'verdict', validity: true,
@@ -106,9 +106,9 @@
     { group: 'Size', key: 'records', label: 'Terminal records', kind: 'count', get: r => num(r.records), def: 'Distinct measurement records reaching a terminal.' },
     { group: 'Size', key: 'circuits', label: 'Circuits run', kind: 'count', get: r => num(r.circuits), def: 'Extraction circuits actually simulated.' },
     { group: 'Size', key: 'cond2', label: 'Records by Condition 2', kind: 'count', validity: true, get: r => num(r.cond2), def: 'Decoding records that Condition 1 does not settle and Condition 2 does.' },
-    { group: 'Size', key: 'sat_queries', label: 'SAT queries', kind: 'count', get: r => num(r.sat_queries), def: 'SAT backend: CaDiCaL calls, over every terminating path (correctability, Conditions 1–3, the flag condition, circuit correctness).' },
-    { group: 'Size', key: 'sat_max_clauses', label: 'Largest SAT formula', kind: 'count', get: r => num(r.sat_max_clauses), def: 'SAT backend: clauses in the largest formula solved.', fmt: big },
-    { group: 'Size', key: 'fqcv_setsize_max', label: 'Largest error set', kind: 'count', get: r => num(r.fqcv_setsize_max), def: 'Elements of the largest set given to the E1E2 query.', fmt: big },
+    { group: 'Size', key: 'sat_queries', backend: 'sat', label: 'SAT queries', kind: 'count', get: r => num(r.sat_queries), def: 'SAT backend: CaDiCaL calls, over every terminating path (correctability, Conditions 1–3, the flag condition, circuit correctness).' },
+    { group: 'Size', key: 'sat_max_clauses', backend: 'sat', label: 'Largest SAT formula', kind: 'count', get: r => num(r.sat_max_clauses), def: 'SAT backend: clauses in the largest formula solved.', fmt: big },
+    { group: 'Size', key: 'fqcv_setsize_max', backend: 'bdd', label: 'Largest error set', kind: 'count', get: r => num(r.fqcv_setsize_max), def: 'Elements of the largest set given to the E1E2 query.', fmt: big },
   ];
   // Columns follow the order of the checks: circuit validity, then protocol
   // validity, then correctability, then whole-run measures.
@@ -162,9 +162,11 @@
     out.splice(at < 0 ? out.length : at, 0, col);
     return out;
   }
+  // A measure that only one backend reports is offered only under that backend.
+  const applies = (m, c) => !(m.validity && c.noValidity) && (!m.backend || m.backend === c.backend);
   function valid(col) {
     const [k, c] = col.split('@');
-    return METRIC[k] && CONFIG[c] && !(METRIC[k].validity && CONFIG[c].noValidity);
+    return METRIC[k] && CONFIG[c] && applies(METRIC[k], CONFIG[c]);
   }
   function saveCols() {
     const value = cols.join(',');
@@ -204,8 +206,8 @@
       for (const c of CONFIGS) {
         const td = el('td');
         const col = `${m.key}@${c.id}`;
-        if (m.validity && c.noValidity) {
-          td.append(el('span', { className: 'na', textContent: '–', title: 'not measured without validity' }));
+        if (!applies(m, c)) {
+          // not reported by this backend: leave the cell empty
         } else {
           const box = el('input', { type: 'checkbox', checked: cols.includes(col) });
           box.setAttribute('aria-label', `${m.label}, ${c.label}`);
@@ -309,7 +311,6 @@
       body.append(tr);
     }
     t.append(body);
-    renderDefs();
     $('picker-count').textContent = `${cols.length} shown`;
   }
 
@@ -390,17 +391,6 @@
     return b;
   }
 
-  function renderDefs() {
-    const dl = $('defs');
-    dl.textContent = '';
-    const seen = new Set();
-    for (const col of cols) {
-      const k = col.split('@')[0];
-      if (seen.has(k)) continue;
-      seen.add(k);
-      dl.append(el('dt', { textContent: METRIC[k].label }), el('dd', { textContent: METRIC[k].def }));
-    }
-  }
 
   function csv() {
     const quote = s => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -434,10 +424,7 @@
     .then(d => {
       data = d;
       buildRows();
-      const configs = new Set(data.runs.map(r => r.config));
-      const missing = CONFIGS.filter(c => !configs.has(c.id)).map(c => c.label);
-      $('meta-line').textContent = `${rows.length} protocols. Updated ${data.updated || 'unknown'}. Verifier ${data.verifier || ''}.` +
-        (missing.length ? ` Not measured yet: ${missing.join(', ')}.` : '');
+      $('meta-line').textContent = `Updated ${data.updated || 'unknown'}. Verifier ${data.verifier || ''}.`;
       renderTable();
     })
     .catch(err => { $('meta-line').textContent = 'Could not load results.json (' + err.message + ').'; });
