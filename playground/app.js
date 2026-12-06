@@ -21,7 +21,6 @@
   let currentFile = null;
   let worker = null, workerReady = false, running = false, timer = null;
   const treeView = $('tree-view');
-  let treeRun = false, treeOut = [];
   const outTabs = $('out-tabs'), cexView = $('cex-view'), cexSelect = $('cex-select');
   let cex = null;                   // the last run's --json-out, with its list of counterexamples
 
@@ -151,6 +150,8 @@
     renderTabs();
     renderEntry();
     renderEstimate();
+    lastTree = '';
+    scheduleTree(0);
     try { history.replaceState(null, '', '?p=' + encodeURIComponent(name)); } catch (_) { /* file:// */ }
   }
 
@@ -185,6 +186,7 @@
     if (!fpdls.includes(ws.entry)) ws.entry = fpdls[0] || null;
     if (ws.entry) entrySel.value = ws.entry;
     updateRunButton();
+    scheduleTree();
   }
 
   function renderEstimate() {
@@ -320,30 +322,75 @@
       if (statusEl.textContent.startsWith('Loading')) statusEl.textContent = 'Ready';
       updateRunButton();
     } else if (data.type === 'out') {
-      if (treeRun && !data.err) { treeOut.push(data.text); return; }
       let cls = data.err ? 'err' : '';
       if (/^\d+ unprotected path/.test(data.text) || /^(control-flow bugs|flag bugs\s*):\s*[1-9]/.test(data.text) || /^FTEC\s*: rejected/.test(data.text)) cls = 'bad';
       else if (/^no unprotected path found/.test(data.text) || /^(control-flow bugs|flag bugs\s*):\s*0 /.test(data.text) || /^FTEC\s*: accepted/.test(data.text)) cls = 'good';
       line(data.text, cls);
     } else if (data.type === 'done') {
-      if (!treeRun && data.result) loadCounterexamples(data.result);
-      if (treeRun && data.rc === 0 && showTree()) {
-        finishRun('Done');
-        return;
-      }
-      treeOut.forEach(t => line(t));
+      if (data.result) loadCounterexamples(data.result);
       line(`\n[exit ${data.rc}, ${(data.ms / 1000).toFixed(2)} s in the browser]`, 'sys');
       finishRun(data.rc === 0 ? 'Done' : 'Finished with errors');
     }
   }
 
-  function showTree() {
-    let data;
-    try { data = JSON.parse(treeOut.join('\n')); } catch (_) { return false; }
-    out.hidden = true;
-    treeView.hidden = false;
-    window.DecisionTree.render(treeView, data);
-    return true;
+  // --- the live decision tree -----------------------------------------------------
+  // The tree of the protocol being edited (ftec-verify --tree), redrawn a moment
+  // after every change. Each request gets a worker of its own (the verifier's
+  // main is not re-entrant); a newer request supersedes an older one.
+  let treeWorker = null, treeSeq = 0, treeTimer = null, lastTree = '';
+  const treeNote = $('tree-note');
+  function scheduleTree(delay = 450) {
+    clearTimeout(treeTimer);
+    treeTimer = setTimeout(updateTree, delay);
+  }
+  function snapshot() {
+    const ws = current && workspaces.get(current);
+    if (!ws) return null;
+    const files = { ...ws.files };
+    if (currentFile) files[currentFile] = editor.value;
+    return { ws, files };
+  }
+  function updateTree() {
+    const snap = snapshot();
+    if (!snap || !snap.ws.entry) { showTreeNote('Add an .fpdl file to see its decision tree.'); return; }
+    const seq = ++treeSeq;
+    if (treeWorker) treeWorker.terminate();
+    const w = treeWorker = new Worker('worker.js');
+    const lines = [], errs = [];
+    treeNote.dataset.state = 'busy';
+    w.onerror = () => { if (seq === treeSeq) showTreeNote('The decision tree could not be drawn (the verifier failed to load).'); };
+    w.onmessage = ({ data }) => {
+      if (seq !== treeSeq) { w.terminate(); return; }
+      if (data.type === 'ready') {
+        w.postMessage({ files: snap.files, args: ['ftec-verify', '/w/' + snap.ws.entry, '--tree=' + TREE_LIMIT] });
+      } else if (data.type === 'out') {
+        (data.err ? errs : lines).push(data.text);
+      } else if (data.type === 'done') {
+        w.terminate();
+        if (treeWorker === w) treeWorker = null;
+        const text = lines.join('\n');
+        let tree = null;
+        if (data.rc === 0) { try { tree = JSON.parse(text); } catch (_) { /* not JSON */ } }
+        if (!tree) {
+          const why = (errs.concat(lines).find(l => /error/i.test(l)) || errs[0] || 'the protocol could not be read').replace(/^error:\s*/, '');
+          showTreeNote('Not redrawn: ' + why, true);
+          return;
+        }
+        treeNote.dataset.state = '';
+        treeNote.textContent = '';
+        treeNote.hidden = true;
+        treeView.classList.remove('stale');
+        if (text === lastTree && treeView.querySelector('svg')) return;   // unchanged: keep the view
+        lastTree = text;
+        window.DecisionTree.render(treeView, tree);
+      }
+    };
+  }
+  function showTreeNote(message, stale) {
+    treeNote.hidden = false;
+    treeNote.dataset.state = stale ? 'error' : '';
+    treeNote.textContent = message;
+    treeView.classList.toggle('stale', !!stale);
   }
 
   function line(text, cls) {
@@ -365,18 +412,13 @@
     const sat = $('backend').value === 'sat';
     const args = ['ftec-verify', '/w/' + ws.entry, sat ? '--backend=sat' : '--fqcv=' + $('fqcv').value];
     if ($('first').checked) args.push('--first');
-    treeRun = $('tree').checked;
-    treeOut = [];
-    if (treeRun) args.push('--tree=' + TREE_LIMIT);
-    else args.push('--json-out=/w/.result.json');
+    args.push('--json-out=/w/.result.json');
     if ($('skip-se').checked) args.push('--skip-circuit-check');
     if ($('no-input').checked) args.push('--no-input-errors');
 
     out.textContent = '';
-    out.hidden = false;
-    treeView.hidden = true;
-    treeView.textContent = '';
     clearCounterexamples();
+    setOutView('console');
     line('$ ' + args.filter(a => !a.startsWith('--json-out')).map(a => /[\s\[\]^]/.test(a) ? `"${a}"` : a).join(' ').replace('/w/', ''), 'sys');
     running = true;
     updateRunButton();
@@ -453,18 +495,17 @@
 
   function clearCounterexamples() {
     cex = null;
-    outTabs.hidden = true;
-    cexView.hidden = true;
+    $('cex-tab').hidden = true;
     $('cex-visual').textContent = '';
     $('cex-detail').textContent = '';
     cexSelect.textContent = '';
-    setOutView('console');
   }
 
   function setOutView(view) {
     for (const b of outTabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.view === view));
     out.hidden = view !== 'console';
     cexView.hidden = view !== 'cex';
+    $('tree-pane').hidden = view !== 'tree';
     if (view === 'cex' && cex && !$('cex-visual').firstChild) showCounterexample(cexSelect.value);
   }
   outTabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) setOutView(b.dataset.view); });
@@ -481,7 +522,7 @@
     cex = data;
     for (const [value, label] of items) cexSelect.append(el('option', { value, textContent: label }));
     $('cex-count').textContent = `(${items.length})`;
-    outTabs.hidden = false;
+    $('cex-tab').hidden = false;
   }
 
   function highlightOf(item, witnesses) {
@@ -511,20 +552,20 @@
     });
   }
 
-  function provenanceHtml(label, w, record, cls, single) {
-    if (!w || !w.found) return `<div class="prov ${cls}"><h4>${esc(label)}</h4><p>Could not trace this error back.</p></div>`;
-    const hasInput = /[XYZ]/.test(w.input_error);
-    const items = [];
-    items.push(hasInput ? `input error ${code(w.input_error)} (weight ${[...w.input_error].filter(c => c !== 'I').length})` : 'no input error');
-    w.faults.forEach((f, i) => {
+  // One execution in a line: where its faults are and what they leave.
+  const weight = p => [...p].filter(c => c !== 'I').length;
+  function execLine(label, w, record, cls, single) {
+    if (!w || !w.found) return `<li class="exec ${cls}"><span class="sw ${cls}">${esc(label)}</span> could not be traced back</li>`;
+    const parts = [];
+    if (/[XYZ]/.test(w.input_error)) parts.push(`input error ${code(w.input_error)}`);
+    for (const f of w.faults) {
       const se = single || (record[f.step - 1] || {}).se || '?';
-      const where = single ? '' : ` (circuit ${f.step}, outcomes m<sub>${f.step}</sub>)`;
-      items.push(`fault ${i + 1}: ${code(f.pauli)} on ${esc(f.qubits.join(', '))} right after ${esc(f.gate)} #${f.instruction + 1} of ${esc(se)}${where}`);
-    });
-    if (!w.faults.length) items.push('no circuit fault');
-    const stab = w.up_to_stabilizer ? ' (the error reported above times a stabilizer, which is the same error to the code)' : '';
-    return `<div class="prov ${cls}"><h4>${esc(label)} = ${code(w.residual)} <span class="muted">on the data at the end${stab}</span></h4><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
+      parts.push(`fault ${code(f.pauli)} on ${esc(f.qubits.join(', '))} after ${esc(f.gate)} #${f.instruction + 1} in ${esc(se)}`);
+    }
+    if (!parts.length) parts.push('no fault');
+    return `<li class="exec ${cls}"><span class="sw ${cls}">${esc(label)}</span> ${parts.join(' + ')} <span class="arrow">leaves</span> ${code(w.residual)}</li>`;
   }
+  const recordLine = record => `<p class="record">Outcomes: ${recordHtml(record)}</p>`;
 
   // One drawing per circuit run that holds a fault of any of the witnesses.
   function faultCircuits(detail, record, witnesses) {
@@ -542,7 +583,8 @@
       if (!circuit) continue;
       const card = el('div', { className: 'tree-view circuit-card' });
       detail.append(card);
-      window.CircuitView.render(card, circuit, { title: `Circuit ${step}: ${e.se} (${circuit.file}), m${step} = ${e.s}` + (e.f ? `, f${step} = ${e.f}` : ''), faults: bySteps.get(step) });
+      window.CircuitView.render(card, circuit, { title: `Circuit ${step}: ${e.se} (${circuit.file}), m${step} = ${e.s}` + (e.f ? `, f${step} = ${e.f}` : ''), faults: bySteps.get(step),
+        legend: witnesses.map(([w, label, cls]) => ({ cls, label })) });
     }
   }
 
@@ -605,11 +647,12 @@
     });
     const card = el('div', { className: 'tree-view circuit-card' });
     container.append(card);
-    window.CircuitView.render(card, circuit, { title, faults, inputs });
+    window.CircuitView.render(card, circuit, { title, faults, inputs,
+      legend: witnesses.filter(([w]) => w && w.found).map(([w, label, cls]) => ({ cls, label })) });
   }
 
   function recordHtml(record) {
-    return record.map(e => `m<sub>${e.step}</sub>=${esc(e.s)}` + (e.f ? ` f<sub>${e.step}</sub>=${esc(e.f)}` : '')).join(' · ');
+    return record.map(e => `m<sub>${e.step}</sub>=${esc(e.s)}` + (e.f ? ` f<sub>${e.step}</sub>=${esc(e.f)}` : '')).join(', ');
   }
 
   function showCounterexample(value) {
@@ -622,49 +665,48 @@
 
     if (kind === 'c') {
       const ws = [[item.witnesses[0], 'E1', 'w1'], [item.witnesses[1], 'E2', 'w2']];
-      showTreeFor(item, `Path ${item.path}: the record below, outcome by outcome`, ws);
-      html.push(`<h3>Correctability fails on path ${item.path} at t = ${item.t}</h3>`,
-        `<p>Two executions with at most ${item.t} fault${item.t === 1 ? '' : 's'} (input error included) produce exactly this record, so the decoder sees the same thing, but the errors they leave differ by a logical operator: no correction fixes both. ${item.records > 1 ? `(${item.records} records of this path fail; this is the first.)` : ''}</p>`,
-        `<p class="record">Record: ${recordHtml(item.record)}</p>`,
-        `<p class="muted">${esc(item.detail)}</p>`,
-        provenanceHtml('E1', item.witnesses[0], item.record, 'w1'),
-        provenanceHtml('E2', item.witnesses[1], item.record, 'w2'));
+      showTreeFor(item, `Path ${item.path}, with the outcomes both executions give`, ws);
+      html.push(`<h3>Not correctable on path ${item.path}</h3>`,
+        `<p class="lead">Two executions with at most ${item.t} fault${item.t === 1 ? '' : 's'} give exactly the same outcomes, but the errors they leave differ by a logical operator. Whatever the decoder does, one of them ends wrong.</p>`,
+        `<ul class="execs">${execLine('E1', item.witnesses[0], item.record, 'w1')}${execLine('E2', item.witnesses[1], item.record, 'w2')}</ul>`,
+        recordLine(item.record));
       detail.innerHTML = html.join('');
       faultCircuits(detail, item.record, ws);
     } else if (kind === 'v') {
-      // The BDD backend settles records, so one record fails every condition;
-      // the SAT backend settles whole paths (Algorithm 1), and each condition
-      // fails on an execution of its own, with its own record.
-      const sat = cex.per_path !== undefined ? cex.per_path : cex.backend === 'sat';
+      // Per path (Algorithm 1, the default), each condition fails on an
+      // execution of its own; per record (--by-record), one record fails all.
+      const perPath = cex.per_path !== undefined ? cex.per_path : cex.backend === 'sat';
+      const ends = item.action !== 'decode';
       const r1 = item.record1 || item.record, r3 = item.record3 || item.record;
+      const split = item.split || [];
       const ws = [];
-      (item.split || []).forEach((w, i) => ws.push([w, `C1-${i + 1}`, i ? 'w2' : 'w1']));
-      if (item.heavy) ws.push([item.heavy, 'C3', 'w0']);
-      showTreeFor(item, sat ? `Path ${item.path}: a path no condition settles` : `Path ${item.path}: a record no condition settles`, ws);
-      const rounds = (item.rounds || []).map((r, i) =>
-        `<tr><td>round ${i + 1}</td><td>${r.steps.map(s => `m<sub>${s}</sub>`).join(' ')}</td><td>${r.flagged ? 'flag raised' : ''}</td><td>${r.counted ? `+${r.counted}` : '0'}</td></tr>`).join('');
-      const sameRecord = recordHtml(r1) === recordHtml(r3);
+      split.forEach((w, i) => ws.push([w, `E${i + 1}`, i ? 'w2' : 'w1']));
+      if (item.heavy) ws.push([item.heavy, 'E', 'w0']);
+      showTreeFor(item, `Path ${item.path}: no condition holds`, ws);
+      const differ = /differ on (\S+)/.exec(item.why1 || '');
+      let why1;
+      if (ends) why1 = 'Does not apply: the path ends without decoding.';
+      else if (split.length) why1 = `These two executions give the same outcomes but leave errors that ${differ ? code(differ[1]) : 'a generator'} tells apart, so one correction cannot fit both.`;
+      else why1 = `The outcomes reveal only ${item.detected} of the t = ${item.t} faults this path must see.`;
+      const why2 = ends ? 'Does not apply: the path ends without decoding.'
+        : 'The path does not end in enough identical, unflagged rounds to know the faults have stopped.';
+      const h = item.heavy;
+      const why3 = !h ? esc(item.why3) : h.s
+        ? `With ${h.s} fault${h.s === 1 ? '' : 's'}, the error left may weigh at most ${h.s}, up to stabilizers; this execution leaves a heavier one.`
+        : 'With no fault, no error may be left, up to stabilizers; this execution leaves one.';
+      const cond = (n, title, why, extra) =>
+        `<section class="cond" id="cond-${n}"><h4><span class="no" aria-label="fails">✕</span> Condition ${n}: ${title}</h4><p>${why}</p>${extra || ''}</section>`;
       html.push(`<h3>Control-flow bug on path ${item.path} (${esc(item.action)})</h3>`,
-        sat
-          ? `<p>Every execution that ends at this terminal is checked against the three conditions of Def. 3.9 at once (Algorithm 1), and none of them holds for the whole path, so the protocol cannot know it has seen enough to stop here. Each condition below fails on an execution of its own.</p>`
-          : `<p>This record reaches the terminal, but it satisfies none of the three conditions of Def. 3.9, so the protocol cannot know it has seen enough to stop here.</p>`,
-        !sat || sameRecord ? `<p class="record">Record: ${recordHtml(item.record)}</p>` : '',
-        `<div class="cond" id="cond-1"><h4>Condition 1 fails</h4><p>${subs(item.why1)}</p>`,
-        sat && !sameRecord && item.record1 ? `<p class="record">Record: ${recordHtml(r1)}</p>` : '',
-        rounds ? `<p class="muted">Faults this record detects (input errors counted): ${item.detected} (t = ${item.t}).</p><table class="rounds"><tr><th></th><th>outcomes</th><th></th><th>faults detected</th></tr>${rounds}</table>` : '',
-        (item.split || []).map((w, i) => provenanceHtml(sat ? `Execution ${i + 1} (r + s ≤ t)` : `Error ${i + 1} with r + s = t`, w, r1, i ? 'w2' : 'w1')).join(''),
-        `</div><div class="cond" id="cond-2"><h4>Condition 2 fails</h4><p>${subs(item.why2)}</p></div>`,
-        `<div class="cond" id="cond-3"><h4>Condition 3 fails</h4><p>${subs(item.why3)}</p>`,
-        sat && !sameRecord && item.record3 ? `<p class="record">Record: ${recordHtml(r3)}</p>` : '',
-        item.heavy ? provenanceHtml('The error', item.heavy, r3, 'w0') : '', `</div>`);
+        `<p class="lead">The protocol stops here, but ${perPath ? 'none of the three conditions holds for every execution that reaches this point' : 'this record satisfies none of the three conditions'}, so stopping is not known to be safe.</p>`,
+        cond(1, 'every fault is seen, and one correction fits', why1,
+          split.length ? `<ul class="execs">${split.map((w, i) => execLine(`E${i + 1}`, w, r1, i ? 'w2' : 'w1')).join('')}</ul>${recordLine(r1)}`
+            : (!ends && r1 && r1.length ? recordLine(r1) : '')),
+        cond(2, 'repeated rounds show the faults have stopped', why2),
+        cond(3, 'the error left is small enough', why3,
+          h ? `<ul class="execs">${execLine('E', h, r3, 'w0')}</ul>${recordLine(r3)}` : ''));
       detail.innerHTML = html.join('');
-      // A figure for Condition 1 and one for Condition 3 (Condition 2 is about
-      // the record's shape, which the rounds table and the tree already show).
-      const split = (item.split || []).map((w, i) => [w, `${sat ? 'execution' : 'error'} ${i + 1}`, i ? 'w2' : 'w1']);
-      if (r1 && r1.length) recordFigure($('cond-1'), r1, split.length
-        ? 'Condition 1: two executions behind this record whose errors a generator tells apart'
-        : `Condition 1: the record, circuit by circuit, with what each measured (${item.detected} fault${item.detected === 1 ? '' : 's'} detected, t = ${item.t})`, split);
-      if (item.heavy) recordFigure($('cond-3'), r3, 'Condition 3: an execution behind this record that leaves too heavy an error', [[item.heavy, 'C3', 'w0']]);
+      if (split.length) recordFigure($('cond-1'), r1, 'Condition 1: where the two executions’ faults are', split.map((w, i) => [w, `E${i + 1}`, i ? 'w2' : 'w1']));
+      if (h) recordFigure($('cond-3'), r3, 'Condition 3: where this execution’s faults are', [[h, 'E', 'w0']]);
     } else {
       const circuit = cex.circuits[item.se];
       const w = item.witness;
@@ -672,15 +714,15 @@
       visual.append(box);
       if (circuit) {
         window.CircuitView.render(box, circuit, {
-          title: `${item.se} (${circuit.file}) with the faults below`,
-          faults: ((w && w.faults) || []).map((f, i) => ({ instruction: f.instruction, pauli: f.pauli, qubits: f.qubits, cls: 'w0', label: `fault ${i + 1}`, title: `${f.pauli} on ${f.qubits.join(', ')}` })),
+          title: `${item.se} (${circuit.file})`,
+          faults: ((w && w.faults) || []).map(f => ({ instruction: f.instruction, pauli: f.pauli, qubits: f.qubits, cls: 'w0', title: `${f.pauli} on ${f.qubits.join(', ')}` })),
+          legend: [{ cls: 'w0', label: 'fault' }],
         });
       }
       html.push(`<h3>Flag bug: ${esc(item.se)} is not ${item.k}-flag</h3>`,
-        `<p>A record of path ${item.path} ends in repeated rounds (Condition 2), so the circuits of those rounds must satisfy the ${item.k}-flag condition (Def. 3.7): with no input error, any ${item.k} or fewer faults that raise no flag must leave an error of weight at most the number of faults, up to stabilizers. ${esc(item.se)} does not.</p>`,
-        w && w.found ? `<p>The ${w.faults.length} fault${w.faults.length === 1 ? '' : 's'} drawn above raise no flag (every flag outcome reads 0), yet leave ${code(w.residual)} on the data, of minimum weight above ${w.s}.</p>` : `<p class="muted">${esc(item.problem)}</p>`,
-        w && w.found ? provenanceHtml('The error', w, [], 'w0', item.se) : '',
-        `<p class="muted">Needed by ${item.records} record${item.records === 1 ? '' : 's'} on ${item.paths} path${item.paths === 1 ? '' : 's'}, e.g. path ${item.path}: ${recordHtml(item.record)}</p>`);
+        `<p class="lead">This circuit ends a run of repeated rounds, so up to ${item.k} fault${item.k === 1 ? '' : 's'} in it must either raise a flag or leave an error no heavier than the faults. ${w && w.found ? `These ${w.faults.length} fault${w.faults.length === 1 ? '' : 's'} raise no flag and leave a heavier error.` : esc(item.problem)}</p>`,
+        w && w.found ? `<ul class="execs">${execLine('E', w, [], 'w0', item.se)}</ul>` : '',
+        `<p class="record">Needed on path ${item.path}${item.paths > 1 ? ` and ${item.paths - 1} more` : ''}.</p>`);
       detail.innerHTML = html.join('');
     }
   }
@@ -821,7 +863,7 @@ h syn; m[3] = measure syn;
 `;
 
   // --- start -----------------------------------------------------------------------
-  editor.addEventListener('input', () => { /* saved on blur/switch */ });
+  editor.addEventListener('input', () => scheduleTree());   // saved on blur/switch
   editor.addEventListener('blur', flushEditor);
   editor.addEventListener('keydown', e => {
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
@@ -849,8 +891,16 @@ h syn; m[3] = measure syn;
     select(ws.name);
   });
   $('reset').addEventListener('click', resetWorkspace);
+  // The four-step guide: opened once on a first visit, then from the bar.
+  const guide = $('guide');
+  $('help').addEventListener('click', () => guide.showModal());
+  $('guide-close').addEventListener('click', () => guide.close());
+  guide.addEventListener('click', e => { if (e.target === guide) guide.close(); });
+  try {
+    if (!localStorage.getItem('fpv-guide-seen')) { guide.showModal(); localStorage.setItem('fpv-guide-seen', '1'); }
+  } catch (_) { /* storage blocked: no first-visit guide */ }
   $('export-qasm').addEventListener('click', exportQasm);
-  entrySel.addEventListener('change', () => { workspaces.get(current).entry = entrySel.value; save(); });
+  entrySel.addEventListener('change', () => { workspaces.get(current).entry = entrySel.value; save(); scheduleTree(0); });
   runBtn.addEventListener('click', run);
   stopBtn.addEventListener('click', stop);
   // The E1E2 method belongs to the BDD backend; the SAT backend has no such step.
