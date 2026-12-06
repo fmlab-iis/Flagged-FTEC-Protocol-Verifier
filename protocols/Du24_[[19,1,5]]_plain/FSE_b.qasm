@@ -1,11 +1,11 @@
 OPENQASM 3.0;
 include "stdgates.inc";
 
-// Parallel unflagged round using the same Figure 8--10 partitions and
-// the same Equation (4) syndrome-bit order as FSE_f.qasm.
 qubit[19] data; qubit[3] syn; bit[18] m;
 
-// Figure 8 Z: ancilla rows g7, g1, g2.
+// syn[0]: Z1 Z2 Z5 Z6 Z8 Z9
+// syn[1]: Z1 Z2 Z3 Z4
+// syn[2]: Z1 Z3 Z5 Z7
 reset syn;
 cx data[1],syn[0]; cx data[8],syn[0]; cx data[7],syn[0];
 cx data[1],syn[1]; cx data[4],syn[2]; cx data[5],syn[0];
@@ -15,7 +15,9 @@ cx data[4],syn[0]; cx data[0],syn[0];
 m[6]=measure syn[0]; m[0]=measure syn[1]; m[1]=measure syn[2];
 barrier data,syn;
 
-// Figure 9 Z: ancilla rows g8, g5, g4.
+// syn[0]: Z8 Z9 Z10 Z11 Z16 Z17
+// syn[1]: Z16 Z17 Z18 Z19
+// syn[2]: Z6 Z9 Z16 Z19
 reset syn;
 cx data[16],syn[0]; cx data[10],syn[0]; cx data[9],syn[0];
 cx data[16],syn[1]; cx data[8],syn[2]; cx data[7],syn[0];
@@ -25,7 +27,9 @@ cx data[8],syn[0]; cx data[15],syn[0];
 m[7]=measure syn[0]; m[4]=measure syn[1]; m[3]=measure syn[2];
 barrier data,syn;
 
-// Figure 10 Z: ancilla rows g9, g3, g6.
+// syn[0]: Z5 Z7 Z8 Z11 Z12 Z13
+// syn[1]: Z12 Z13 Z14 Z15
+// syn[2]: Z10 Z11 Z12 Z15
 reset syn;
 cx data[12],syn[0]; cx data[7],syn[0]; cx data[4],syn[0];
 cx data[12],syn[1]; cx data[10],syn[2]; cx data[6],syn[0];
@@ -35,7 +39,9 @@ cx data[10],syn[0]; cx data[11],syn[0];
 m[8]=measure syn[0]; m[2]=measure syn[1]; m[5]=measure syn[2];
 barrier data,syn;
 
-// Figure 8 X dual: ancilla rows g16, g10, g11.
+// syn[0]: X1 X2 X5 X6 X8 X9
+// syn[1]: X1 X2 X3 X4
+// syn[2]: X1 X3 X5 X7
 reset syn; h syn[0]; h syn[1]; h syn[2];
 cx syn[0],data[1]; cx syn[0],data[8]; cx syn[0],data[7];
 cx syn[1],data[1]; cx syn[2],data[4]; cx syn[0],data[5];
@@ -46,7 +52,9 @@ h syn[0]; h syn[1]; h syn[2];
 m[15]=measure syn[0]; m[9]=measure syn[1]; m[10]=measure syn[2];
 barrier data,syn;
 
-// Figure 9 X dual: ancilla rows g17, g14, g13.
+// syn[0]: X8 X9 X10 X11 X16 X17
+// syn[1]: X16 X17 X18 X19
+// syn[2]: X6 X9 X16 X19
 reset syn; h syn[0]; h syn[1]; h syn[2];
 cx syn[0],data[16]; cx syn[0],data[10]; cx syn[0],data[9];
 cx syn[1],data[16]; cx syn[2],data[8]; cx syn[0],data[7];
@@ -57,7 +65,9 @@ h syn[0]; h syn[1]; h syn[2];
 m[16]=measure syn[0]; m[13]=measure syn[1]; m[12]=measure syn[2];
 barrier data,syn;
 
-// Figure 10 X dual: ancilla rows g18, g12, g15.
+// syn[0]: X5 X7 X8 X11 X12 X13
+// syn[1]: X12 X13 X14 X15
+// syn[2]: X10 X11 X12 X15
 reset syn; h syn[0]; h syn[1]; h syn[2];
 cx syn[0],data[12]; cx syn[0],data[7]; cx syn[0],data[4];
 cx syn[1],data[12]; cx syn[2],data[10]; cx syn[0],data[6];

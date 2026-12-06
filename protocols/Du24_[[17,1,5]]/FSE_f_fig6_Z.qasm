@@ -1,8 +1,13 @@
 OPENQASM 3.0;
 include "stdgates.inc";
-// Du et al. Figure 6, gate for gate: syn[0..3] = Z11Z12Z15Z16, Z7Z8Z11Z12, Z8Z12Z16Z17, Z9Z10Z13Z14.
+
 qubit[17] data; qubit[4] syn; qubit[2] flag;
 bit[4] m; bit[2] f;
+
+// syn[0]: Z11 Z12 Z15 Z16
+// syn[1]: Z7 Z8 Z11 Z12
+// syn[2]: Z8 Z12 Z16 Z17
+// syn[3]: Z9 Z10 Z13 Z14
 reset syn; reset flag; h flag[0]; h flag[1];
 cx data[10],syn[0]; cx data[7],syn[1]; cx data[15],syn[2]; cx data[12],syn[3];
 cx flag[0],syn[0]; cx flag[1],syn[3]; cx data[11],syn[0]; cx flag[0],syn[1];

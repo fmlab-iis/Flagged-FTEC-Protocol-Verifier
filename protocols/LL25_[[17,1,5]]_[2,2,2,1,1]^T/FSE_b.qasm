@@ -1,24 +1,19 @@
 OPENQASM 3.0;
 include "stdgates.inc";
 
-// [[17,1,5]] CSS code: bare syndrome extraction obtained from the Fig. 20-matched flagged circuit.
-// Gate order and barrier structure are inherited from the Fig. 20-matched flagged circuit.
-// from Liou & Lai, arXiv:2407.00607, Appendix A (Fig. 20, Z-type block);
-// the X-type block below applies the identical topology to the CSS X-generators.
-// Convention: measurement ancilla |+>, measured in X basis;
-//   Z-data coupling: CZ(measurement, data); X-data coupling: CX(measurement -> data);
-// data[0] = q1, ..., data[16] = q17.
-// Greedy list-scheduling of the extracted gate order reproduces circuit depth 14,
-// matching Table I of the paper.
-
 qubit[17] data;
 qubit[8] syn;
 
 bit[16] m;
 
-// ------------------------------------------------------------
-// Z-type stabilizers g1..g8 (bare, inherited Fig. 20 schedule): depth 14
-// ------------------------------------------------------------
+// syn[0]: Z1 Z2 Z3 Z4
+// syn[1]: Z1 Z3 Z5 Z6
+// syn[2]: Z5 Z6 Z9 Z10
+// syn[3]: Z7 Z8 Z11 Z12
+// syn[4]: Z9 Z10 Z13 Z14
+// syn[5]: Z11 Z12 Z15 Z16
+// syn[6]: Z8 Z12 Z16 Z17
+// syn[7]: Z3 Z4 Z6 Z7 Z10 Z11 Z14 Z15
 reset syn[0];
 h syn[0];
 reset syn[1];
@@ -35,8 +30,6 @@ reset syn[6];
 h syn[6];
 reset syn[7];
 h syn[7];
-
-// -- depth 1 --
 cz syn[0], data[2];
 cz syn[1], data[0];
 cz syn[2], data[4];
@@ -45,12 +38,9 @@ cz syn[4], data[8];
 cz syn[5], data[10];
 cz syn[7], data[13];
 barrier;
-// -- depth 2 --
 barrier;
-// -- depth 3 --
 cz syn[7], data[9];
 barrier;
-
 cz syn[0], data[0];
 cz syn[1], data[2];
 cz syn[2], data[5];
@@ -58,7 +48,6 @@ cz syn[3], data[7];
 cz syn[4], data[9];
 cz syn[5], data[11];
 barrier;
-// -- depth 4 --
 cz syn[0], data[3];
 cz syn[1], data[4];
 cz syn[2], data[8];
@@ -66,13 +55,10 @@ cz syn[3], data[11];
 cz syn[4], data[12];
 cz syn[5], data[15];
 barrier;
-// -- depth 5 --
 cz syn[7], data[14];
 barrier;
-// -- depth 6 --
 cz syn[7], data[5];
 barrier;
-// -- depth 7 --
 cz syn[0], data[1];
 cz syn[1], data[5];
 cz syn[2], data[9];
@@ -82,25 +68,17 @@ cz syn[5], data[14];
 cz syn[6], data[11];
 cz syn[7], data[2];
 barrier;
-// -- depth 8 --
 cz syn[7], data[6];
 barrier;
-// -- depth 9 --
 cz syn[6], data[7];
 barrier;
-// -- depth 10 --
 cz syn[6], data[16];
 cz syn[7], data[3];
 barrier;
-// -- depth 11 --
 barrier;
-// -- depth 12 --
 cz syn[6], data[15];
 barrier;
-// -- depth 13 --
 cz syn[7], data[10];
-
-// Measurement ancillas in X basis.
 h syn[0];
 m[0] = measure syn[0];
 h syn[1];
@@ -117,12 +95,16 @@ h syn[6];
 m[6] = measure syn[6];
 h syn[7];
 m[7] = measure syn[7];
-
 barrier data, syn;
 
-// ------------------------------------------------------------
-// X-type stabilizers g9..g16 (bare, inherited Fig. 20 schedule): depth 14
-// ------------------------------------------------------------
+// syn[0]: X1 X2 X3 X4
+// syn[1]: X1 X3 X5 X6
+// syn[2]: X5 X6 X9 X10
+// syn[3]: X7 X8 X11 X12
+// syn[4]: X9 X10 X13 X14
+// syn[5]: X11 X12 X15 X16
+// syn[6]: X8 X12 X16 X17
+// syn[7]: X3 X4 X6 X7 X10 X11 X14 X15
 reset syn[0];
 h syn[0];
 reset syn[1];
@@ -139,8 +121,6 @@ reset syn[6];
 h syn[6];
 reset syn[7];
 h syn[7];
-
-// -- depth 1 --
 cx syn[0], data[2];
 cx syn[1], data[0];
 cx syn[2], data[4];
@@ -149,12 +129,9 @@ cx syn[4], data[8];
 cx syn[5], data[10];
 cx syn[7], data[13];
 barrier;
-// -- depth 2 --
 barrier;
-// -- depth 3 --
 cx syn[7], data[9];
 barrier;
-
 cx syn[0], data[0];
 cx syn[1], data[2];
 cx syn[2], data[5];
@@ -162,7 +139,6 @@ cx syn[3], data[7];
 cx syn[4], data[9];
 cx syn[5], data[11];
 barrier;
-// -- depth 4 --
 cx syn[0], data[3];
 cx syn[1], data[4];
 cx syn[2], data[8];
@@ -170,13 +146,10 @@ cx syn[3], data[11];
 cx syn[4], data[12];
 cx syn[5], data[15];
 barrier;
-// -- depth 5 --
 cx syn[7], data[14];
 barrier;
-// -- depth 6 --
 cx syn[7], data[5];
 barrier;
-// -- depth 7 --
 cx syn[0], data[1];
 cx syn[1], data[5];
 cx syn[2], data[9];
@@ -186,25 +159,17 @@ cx syn[5], data[14];
 cx syn[6], data[11];
 cx syn[7], data[2];
 barrier;
-// -- depth 8 --
 cx syn[7], data[6];
 barrier;
-// -- depth 9 --
 cx syn[6], data[7];
 barrier;
-// -- depth 10 --
 cx syn[6], data[16];
 cx syn[7], data[3];
 barrier;
-// -- depth 11 --
 barrier;
-// -- depth 12 --
 cx syn[6], data[15];
 barrier;
-// -- depth 13 --
 cx syn[7], data[10];
-
-// Measurement ancillas in X basis.
 h syn[0];
 m[8] = measure syn[0];
 h syn[1];
