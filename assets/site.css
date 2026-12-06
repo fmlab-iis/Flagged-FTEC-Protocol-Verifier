@@ -210,6 +210,13 @@ body.resizing, body.resizing * { user-select: none !important; }
 }
 .plist button:hover { background: var(--code-bg); }
 .plist button[aria-pressed="true"] { border-left-color: var(--z); background: var(--code-bg); }
+.plist-item { position: relative; }
+.plist-item > button:first-child { padding-right: 2.2rem; }
+.plist-del {
+  position: absolute; right: 0.5rem; top: 0.35rem; width: 1.5rem !important; padding: 0 !important; border-left: 0 !important;
+  font: 600 1rem/1.5rem var(--serif) !important; text-align: center !important; color: var(--muted) !important; background: none;
+}
+.plist-del:hover { color: var(--x) !important; background: var(--code-bg); }
 .plist .meta { display: block; font: 0.78rem var(--serif); color: var(--muted); }
 .plist .meta .bad { color: var(--x); }
 .plist .meta .good { color: var(--ok); }
