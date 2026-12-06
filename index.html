@@ -17,9 +17,7 @@
   <nav aria-label="Sections">
     <a class="sec" href="#checks">What it checks</a>
     <a class="sec" href="#play">How to use</a>
-    <a class="sec" href="#example">Example</a>
     <a class="sec" href="#start">Get started</a>
-    <a class="sec" href="#how">How it works</a>
     <a class="sec" href="#formats">Formats</a>
     <a class="sec" href="#protocols">Protocols</a>
     <a href="playground/">Playground</a>
@@ -173,146 +171,28 @@
   <p class="center-p"><a class="btn primary" href="playground/">Open the playground</a></p>
 </section>
 
-<section class="doc" id="example">
-  <div class="doc-grid">
-    <h2>A worked example</h2>
-    <div class="doc-body">
-      <p>The smallest protocol worth checking measures the four generators of the [[5,1,3]] code once, with one unflagged syndrome qubit per generator, and decodes what it saw:</p>
-<pre><code>gvar:
-    bit[4] s = ⊥;
-
-tc:
-    1: (s != ⊥)
-
-af:
-    while(!tc) {
-        (s,) = FSE_b();
-    }
-
-ta:
-    1: { decode(mr[s]); }</code></pre>
-      <p>One round without flags is not fault tolerant, and the verifier says why:</p>
-<pre><code>$ ./build/ftec-verify protocol.fpdl
-protocol        : my_protocol
-code            : [[5,1,3]], tau = 1
-input errors    : r + s <= tau
-paths reached   : 1 of 1
-records reached : 16
-circuits run    : 1
-
-correctability
-1 unprotected path(s), 11 record(s); first failure at t = 1
-
-  path 0  t=1  record=0000
-        IIIIZ and IIYZX share syndrome 0100 but differ logically (00 vs 11)
-  ...
-
-protocol validity
-terminal records: Cond 1 2, Cond 2 0, Cond 3 0
-control-flow bugs: 1 path(s), 14 terminal record(s)
-  path 0  decode  record=0000
-        Cond 1: IIIII and IIIZI differ on XZZXI; Cond 2: m = 0 needs 2 identical unflagged full rounds at the end, the record has 1; Cond 3: IIIZZ (input weight 0, 1 fault(s)) has minimum weight above 1
-control-flow bugs if decode() may not use Cond 3: 1 path(s)
-flag bugs       : 0 circuit(s)
-
-FTEC            : rejected</code></pre>
-      <p>Take the first line. With one fault, the round can measure <code>0000</code> and leave either <code>IIIIZ</code> or <code>IIYZX</code> on the data. The second is a hook error: one fault at a gate part-way through a check, whose part on the syndrome qubit spread to the data qubits the check couples after it. The two errors have the same syndrome, <code>0100</code>, but differ by a logical operator, so no correction is right for both. This is the failure flag qubits exist to catch.</p>
-      <p>The control flow is not valid either. After one round that measured <code>0000</code>, the data may be clean or may carry <code>IIIZI</code>, left by a fault after the check that would have seen it; the two have different syndromes, and with a single round the decoder has nothing to tell them apart by (Condition 1 fails, and one round is not a repeated suffix, so Condition 2 cannot hold). Nor can the decoder simply leave the data alone: one fault can leave <code>IIIZZ</code>, heavier than one, so Condition 3 fails too. The flagged protocols in the repository, such as Chao &amp; Reichardt’s, pass all three checks.</p>
-      <p><a href="playground/">Open the playground</a> and choose <b>New</b> to run this protocol, or pick any bundled one.</p>
-    </div>
-  </div>
-</section>
-
 <section class="doc" id="start">
   <div class="doc-grid">
     <h2>Get started</h2>
     <div class="doc-body">
-      <p>You need <code>g++</code> with C++20, <code>make</code> and <code>git</code>. Nothing else is installed system-wide: the build fetches SPBDD, and SPBDD fetches BuDDy.</p>
-      <ol class="steps">
-        <li>
-          <h3>Clone the repository</h3>
-<pre><code>git clone https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier
-cd Flagged-FTEC-Protocol-Verifier</code></pre>
-        </li>
-        <li>
-          <h3>Build</h3>
-          <p><code>make</code> fetches <a href="https://github.com/fmlab-iis/spbdd">fmlab-iis/spbdd</a> at a pinned commit and builds it with its own Makefile. It keeps only <code>libspbdd.a</code> (BuDDy included) and the public headers under <code>third_party/spbdd/</code>, then builds <code>build/ftec-verify</code>.</p>
-<pre><code>make</code></pre>
-        </li>
-        <li>
-          <h3>Test</h3>
-          <p>This parses every protocol and circuit. It then verifies each distance-3 protocol with all four E1E2 methods and compares the verdicts against the recorded ones.</p>
-<pre><code>make check</code></pre>
-        </li>
-        <li>
-          <h3>Verify a protocol</h3>
-<pre><code>./build/ftec-verify "protocols/CR17_[[5,1,3]]/CR17_[[5,1,3]].fpdl"
-./build/ftec-verify "protocols/CB18_[[17,1,5]]_plain/CB18_[[17,1,5]]_plain.fpdl" --fqcv=table</code></pre>
-        </li>
-      </ol>
-      <h3>Options</h3>
-      <div class="table-scroll"><table>
-        <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td><code>--by-record</code></td><td>off</td><td>BDD backend: let each record of a path be settled by a condition of its own, instead of asking each condition of the whole path.</td></tr>
-          <tr><td><code>--export-qasm=FILE</code></td><td>—</td><td>Write the protocol as one OpenQASM 3 program and stop: each syndrome-extraction circuit becomes a subroutine returning its syndrome and flag bits, and the decision tree becomes nested <code>if</code> / <code>else if</code> on them. The playground’s <b>Export QASM</b> button does the same.</td></tr>
-          <tr><td><code>--backend=NAME</code></td><td><code>bdd</code></td><td><code>bdd</code>: walk the decision tree with SPBDD sets of errors. <code>sat</code>: the paper’s SAT encodings (Sec. 4.1), checked path by path as Algorithm 1 does, with CaDiCaL (see <a href="#sat">The SAT backend</a>).</td></tr>
-          <tr><td><code>--fqcv=METHOD</code></td><td><code>image</code></td><td>BDD backend: how the final E1E2 query is answered: <code>bruteforce</code>, <code>table</code>, <code>image</code> or <code>square</code>. All four give the same verdict.</td></tr>
-          <tr><td><code>--bound=N</code></td><td>searched</td><td>Fix the bounded-model-checking bound. Without it, the bound doubles from 16 until the symbolic expansion is complete.</td></tr>
-          <tr><td><code>--max-paths=N</code></td><td><code>5000</code></td><td>Give up past this many symbolic paths.</td></tr>
-          <tr><td><code>--first</code></td><td>off</td><td>Stop at the first failure: an unprotected record, or a record no condition of Def. 3.9 can settle. Circuit validity already stops the run before the walk; flag bugs, and control-flow bugs that turn on whether Condition 2 is forced, need the whole walk and are not reported after an early stop.</td></tr>
-          <tr><td><code>--tree[=N]</code></td><td>off</td><td>Print the decision tree (the merged symbolic paths, with their guards) as JSON and exit without verifying. Past <i>N</i> nodes (default 2000) only its size is printed. The playground's “Show decision tree only” draws it.</td></tr>
-          <tr><td><code>--explain</code></td><td>off</td><td>Trace every counterexample back to one execution behind it: an input error and the circuit faults (gate, qubits, Pauli) that produce it.</td></tr>
-          <tr><td><code>--json-out=FILE</code></td><td>off</td><td>Also write the decision tree and every counterexample, traced, as JSON (implies <code>--explain</code>). The playground uses it to show counterexamples.</td></tr>
-          <tr><td><code>--no-input-errors</code></td><td>off</td><td>Start every execution from an error-free input (<i>r</i> = 0).</td></tr>
-          <tr><td><code>--no-validity</code></td><td>off</td><td>Skip the protocol validity check.</td></tr>
-          <tr><td><code>--skip-circuit-check</code></td><td>off</td><td>Verify the circuits as written even when they are not valid (see below).</td></tr>
-        </tbody>
-      </table></div>
-      <p>To build against another SPBDD, use <code>make SPBDD_REF=&lt;commit&gt;</code> after <code>make distclean</code>, or <code>make SPBDD_SRC=/path/to/spbdd</code> to use a checkout as it is.</p>
-    </div>
-  </div>
-</section>
+      <p>You need a C++20 compiler, <code>make</code> and <code>git</code>. The build fetches <a href="https://github.com/fmlab-iis/spbdd">SPBDD</a> and <a href="https://github.com/arminbiere/cadical">CaDiCaL</a> by itself.</p>
+      <pre><code>git clone https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier
+cd Flagged-FTEC-Protocol-Verifier
+make          # builds build/ftec-verify
+make check    # runs the tests
 
-<section class="doc" id="how">
-  <div class="doc-grid">
-    <h2>How it works</h2>
-    <div class="doc-body">
-      <h3>The circuits are checked first</h3>
-      <p>Before anything runs, every extraction circuit is checked against its declaration by propagating signed Pauli operators through the ideal circuit. Each syndrome measurement, traced back to the start, must observe the generator that <code>g:</code> lists for that bit; every measurement of any ancilla must observe a stabilizer, so that its outcome is not random; data errors must come out as themselves up to a stabilizer; and the logical operators must come through unchanged. A circuit wired to the wrong qubit, using the wrong Pauli, measuring in the wrong basis, reading its bits in the wrong order, or scheduled so that an outcome is random is rejected, with the line and what it measures instead. Without this check, such a circuit would be verified as written and could still pass.</p>
-      <p>Signs count, as in Thm. 3.4: a measurement that reads 1 without errors, or a logical operator that comes out with a minus sign, makes the circuit invalid. When a syndrome bit reads 1 by design, write its row in <code>g:</code> with a minus sign, <code>-[...]</code>: the bit measures minus the code’s stabilizer with those letters, and the protocol’s branch guards see it as the circuit reads it, 1 when nothing happened. Bha23 [[7,1,3]] fig6 does this for its weight-6 flag circuits, which measure +IZZXXYY while the code’s stabilizer is −IZZXXYY (IIIXXXX · IZZIIZZ, with Y = iXZ); its protocol starts with <code>s = 1</code> and stops on <code>s != 1</code>.</p>
-      <h3>Paths become a trie</h3>
-      <p>The FPDL front end expands the protocol symbolically into every path its control flow allows. It doubles the bound until no path is cut short, and checks that the terminal conditions are mutually exclusive. Paths share long prefixes, so they are merged into a trie and walked depth first. Each extraction circuit then runs once per prefix instead of once per path, and only the states on the current root-to-node chain are alive.</p>
-      <h3>States are families of Pauli sets</h3>
-      <p>A state is the family of error sets indexed by (<i>r</i>, <i>s</i>): input weight <i>r</i> and fault count <i>s</i>, with <i>r</i> + <i>s</i> ≤ <i>t</i>. Running a circuit propagates every set through its gates. At each two-qubit gate, the (<i>r</i>, <i>s</i>) set spawns into the (<i>r</i>, <i>s</i>+1) set, and each measurement splits the state by outcome. Two outcomes are different records, so they never merge. A repeated state is recognised by its diagram’s root node and its result reused.</p>
-      <h3>Validity at the terminals</h3>
-      <p>Every measurement record is checked as a path of its own. Each record is regrouped into rounds and the faults it detects are counted, an input error counting like a circuit fault (<i>r</i> + <i>s</i>): one per flagged circuit, and one per disagreement with what is known of the syndrome (trivial before the first measurement), where a disagreement right after a counted one may be the same fault. Condition 1 then needs <i>t</i> detected faults and no generator splitting the errors of the levels with <i>r</i> + <i>s</i> = <i>t</i>. Condition 3 needs each (<i>r</i>, <i>s</i>) set inside the errors of weight at most <i>s</i> times the stabilizer group. Condition 2 needs every record of the same FPDL path with the same number of faults proved before the repeated rounds to end in them, so that the guards, not chance, force the repetition; the circuits of that suffix are then checked for the flag condition by running each alone with up to <i>k</i> faults. Every bug is reported with a counterexample.</p>
-      <h3>The final E1E2 query</h3>
-      <p>At each terminal, SPBDD’s <code>code::find_qec_cond_violation</code> looks for two errors with the same syndrome whose product lies in <i>N</i>(<i>S</i>)∖<i>S</i>. It offers four ways to answer, with identical verdicts and different costs:</p>
+./build/ftec-verify "protocols/CR17_[[5,1,3]]/CR17_[[5,1,3]].fpdl" --explain</code></pre>
       <div class="table-scroll"><table>
-        <thead><tr><th>Method</th><th>How</th></tr></thead>
+        <thead><tr><th>Option</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><td><code>bruteforce</code></td><td>Enumerate the error set and multiply every pair.</td></tr>
-          <tr><td><code>table</code></td><td>Enumerate the set once, keyed by syndrome.</td></tr>
-          <tr><td><code>image</code></td><td>Dynamic programming over the layers of the set’s diagram.</td></tr>
-          <tr><td><code>square</code></td><td>Build <i>E</i>·<i>E</i> and intersect it with <i>N</i>(<i>S</i>)∖<i>S</i>, which is built once per code.</td></tr>
+          <tr><td><code>--backend=bdd|sat</code></td><td><code>bdd</code> (default) walks the decision tree with SPBDD sets of errors; <code>sat</code> uses the paper’s SAT encodings with CaDiCaL. Both give the same verdicts.</td></tr>
+          <tr><td><code>--fqcv=METHOD</code></td><td>BDD backend: how the final correctability query is answered: <code>image</code> (default), <code>table</code>, <code>square</code> or <code>bruteforce</code>.</td></tr>
+          <tr><td><code>--no-input-errors</code></td><td>Start every execution from an error-free input (<i>r</i> = 0).</td></tr>
+          <tr><td><code>--first</code></td><td>Stop at the first failure.</td></tr>
+          <tr><td><code>--explain</code></td><td>Trace each counterexample back to the input error and circuit faults behind it.</td></tr>
+          <tr><td><code>--export-qasm=FILE</code></td><td>Write the whole protocol as one OpenQASM 3 program and exit. The playground’s <b>Export QASM</b> button does the same.</td></tr>
         </tbody>
       </table></div>
-      <p>The query is cheap; propagation is not. On the generated CB18 protocols below, the final query takes about half a percent of the run.</p>
-      <h3 id="sat">The SAT backend</h3>
-      <p><code>--backend=sat</code> (or “SAT (CaDiCaL)” in the playground) replaces the walk with the SAT encodings of Sec. 4.1 of the paper. For each terminating path it creates the fault assignment: two variables per data qubit for the input error and four per two-qubit gate for the fault after it, with activity variables and cardinality constraints for the weights (Eqs. 9, 10). Pauli labels are propagated symbolically, as XORs of fault variables, so the measured flips, the residual error and the record are XOR forms; the path constraint is the branch guards with those flips substituted. Each check is then one CaDiCaL query, holding when it is unsatisfiable:</p>
-      <div class="table-scroll"><table>
-        <thead><tr><th>Check</th><th>Query</th></tr></thead>
-        <tbody>
-          <tr><td>Circuit correctness</td><td>Eq. 18: an input error that a syndrome bit misreads, or that leaves the circuit changed beyond a stabilizer. Determinism stays with the Pauli propagation above.</td></tr>
-          <tr><td>Correctability</td><td>Eq. 11: two executions with the same record and at most <i>t</i> faults each whose residual errors differ by a logical operator.</td></tr>
-          <tr><td>Condition 1</td><td>An execution that detects fewer than <i>t</i> faults, or Eq. 14: two with the same record and different ideal syndromes.</td></tr>
-          <tr><td>Condition 2</td><td>For the largest <i>m</i> &lt; <i>t</i> that bounds the faults detected before the last <i>t</i> − <i>m</i> + 1 rounds: an execution whose last rounds are not full, unflagged and identical.</td></tr>
-          <tr><td>Condition 3</td><td>Eqs. 15, 16: for some <i>s</i>, an execution with <i>s</i> faults and input weight at most <i>t</i> − <i>s</i> whose residual error is heavier than <i>s</i>.</td></tr>
-          <tr><td>Flag condition</td><td>Eq. 17, for the circuits of a Condition 2 suffix.</td></tr>
-        </tbody>
-      </table></div>
-      <p>As in Algorithm 1, a condition must hold for the whole path, as the BDD backend also asks by default; the two backends report the same problems on every bundled protocol. A path whose records are each settled by some condition, but not all by the same one, is a control-flow bug: on Bha23 [[7,1,3]] fig5 both report the six paths the paper reports. The second execution of Eqs. 11 and 14 is written as the first plus a difference <i>D</i>, so that “the same record” becomes “<i>D</i> leaves no mark on it”; the formula is unchanged, but the solver proves it much faster. Every counterexample is read off the solver’s model, with one record per failing condition.</p>
     </div>
   </div>
 </section>
@@ -321,47 +201,17 @@ cd Flagged-FTEC-Protocol-Verifier</code></pre>
   <div class="doc-grid">
     <h2>Formats</h2>
     <div class="doc-body">
-      <p>A protocol is a directory with one <code>.fpdl</code> file and the OpenQASM circuits it refers to. Relative paths in the <code>.fpdl</code> resolve against its own directory.</p>
-      <h3>.fpdl — the protocol</h3>
-      <p>FPDL, the Flag Protocol Description Language, describes a protocol in six blocks:</p>
-      <div class="table-scroll"><table>
-        <tbody>
-          <tr><td><code>code</code></td><td><code>[[n,k,d]]</code> and the stabilizer generators, dense (<code>[X,Z,Z,X,I]</code>) or sparse (<code>[X3, X4, X5, X6]</code>, one-based).</td></tr>
-          <tr><td><code>se</code></td><td>The extraction circuits: QASM file, data / syndrome / flag registers (<code>qd</code>, <code>qm</code>, <code>qf</code>), the generators measured (<code>g</code>), and for flagged circuits the <code>#-flag</code> claim.</td></tr>
-          <tr><td><code>gvar</code></td><td>Global variables: counters, bit vectors that start as <code>⊥</code>, and measurement records <code>mr</code>.</td></tr>
-          <tr><td><code>tc</code></td><td>Numbered terminal conditions. They must be mutually exclusive.</td></tr>
-          <tr><td><code>af</code></td><td>The adaptive flow: rounds of extraction calls such as <code>(s, f) = FSE_f();</code> and the updates between them.</td></tr>
-          <tr><td><code>ta</code></td><td>One terminal action per terminal condition, ending in <code>decode(...)</code> or <code>end()</code>.</td></tr>
-        </tbody>
-      </table></div>
-<pre><code>protocol CB18_[[25,1,5]]_plain:
-    code:
-        [[25,1,5]]
-        [[Z1, Z6], [Z2, Z3, Z7, Z8], ...]
-    se:
-        FSE_f {
-            file: "./FSE_f.qasm"
-            qd: data
-            qm: syn
-            qf: flag
-            g: [[Z1, Z6], [Z2, Z3, Z7, Z8], ...]
-            #-flag: 2
-        }
-    ...
-    tc:
-        1: ((n_c_same == 3 - n_diff - 1 and n_c_same != 0) and n_flag == 0)
-        2: (n_diff == 2 and n_flag == 0)
-        ...</code></pre>
-      <p>The full grammar, typing rules and static checks are in <a href="https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier/blob/main/docs/FPDL.md">docs/FPDL.md</a>.</p>
-      <h3>.qasm — the circuits</h3>
-      <p>OpenQASM 3.0 with the Clifford gates the error model needs:</p>
-      <div class="pills"><span class="pill">id</span><span class="pill">x</span><span class="pill">y</span><span class="pill">z</span><span class="pill">h</span><span class="pill">s</span><span class="pill">sdg</span><span class="pill">cx</span><span class="pill">cy</span><span class="pill">cz</span><span class="pill">reset</span><span class="pill">measure</span><span class="pill">barrier</span><span class="pill">gate (inlined)</span></div>
-      <p>Declare <code>qubit</code> and <code>bit</code> registers. A measurement such as <code>m[0] = measure syn;</code> binds the classical bit to the qubit it reads, so the verifier finds the syndrome and flag records from the registers named in <code>qm</code> and <code>qf</code>.</p>
-<pre><code>// g0 = Z2 Z3 Z7 Z8; flag f0.
-reset syn; h syn; reset flag;
-cz syn,data[1]; cx syn,flag; cz syn,data[2];
-cz syn,data[6]; cx syn,flag; cz syn,data[7];
-h syn; m[1]=measure syn; f[0]=measure flag;</code></pre>
+      <p>A protocol is a directory with one <code>.fpdl</code> file and the OpenQASM 3.0 circuits it uses. The FPDL program declares the code, the syndrome-extraction circuits and the adaptive control flow: which circuit to run next from the outcomes so far, and when to stop and decode. The full grammar is in <a href="https://github.com/jtsai1120/Flagged-FTEC-Protocol-Verifier/blob/main/docs/FPDL.md">docs/FPDL.md</a>.</p>
+      <pre><code>gvar:
+  bit[4] s = ⊥;
+tc:
+  1: (s != ⊥)
+af:
+  while(!tc) {
+    (s,) = FSE_b();
+  }
+ta:
+  1: { decode(mr[s]); }</code></pre>
     </div>
   </div>
 </section>
@@ -370,38 +220,21 @@ h syn; m[1]=measure syn; f[0]=measure flag;</code></pre>
   <div class="doc-grid">
     <h2>Protocols</h2>
     <div class="doc-body">
-      <p>The repository ships protocols from five papers, all runnable in the playground:</p>
+      <p>The repository ships protocols from five papers, all runnable in the playground. Their verdicts are on the <a href="results/">results page</a>.</p>
       <div class="table-scroll"><table>
         <thead><tr><th>Source</th><th>Codes</th></tr></thead>
         <tbody>
-          <tr><td>Chao &amp; Reichardt (CR17)</td><td>[[5,1,3]]</td></tr>
-          <tr><td>Chamberland &amp; Beverland (CB18)</td><td>[[17,1,5]], [[25,1,5]], and generated surface-code protocols</td></tr>
-          <tr><td>Bhatnagar et al. (Bha23)</td><td>[[5,1,3]], [[7,1,3]]</td></tr>
-          <tr><td>Du et al. (Du24)</td><td>[[17,1,5]], [[19,1,5]]</td></tr>
-          <tr><td>Liou &amp; Lai, arXiv:2407.00607 (LL25)</td><td>[[5,1,3]], [[17,1,5]], [[19,1,5]], several flag-sharing arrangements</td></tr>
+          <tr><td>CR17: Chao &amp; Reichardt, <a href="https://doi.org/10.1103/PhysRevLett.121.050502"><i>Phys. Rev. Lett.</i> 121, 050502 (2018)</a></td><td>[[5,1,3]]</td></tr>
+          <tr><td>CB18: Chamberland &amp; Beverland, <a href="https://doi.org/10.22331/q-2018-02-08-53"><i>Quantum</i> 2, 53 (2018)</a></td><td>[[17,1,5]] and larger surface codes</td></tr>
+          <tr><td>Bha23: Bhatnagar et al., <a href="https://doi.org/10.1109/QCE57702.2023.00016">IEEE QCE 2023</a></td><td>[[5,1,3]], [[7,1,3]]</td></tr>
+          <tr><td>Du24: Du et al., <a href="https://doi.org/10.1002/qute.202300291"><i>Adv. Quantum Technol.</i> 7, 2300291 (2024)</a></td><td>[[17,1,5]], [[19,1,5]]</td></tr>
+          <tr><td>LL25: Liou &amp; Lai, <a href="https://doi.org/10.1109/TQE.2025.3572764"><i>IEEE Trans. Quantum Eng.</i> 6 (2025)</a></td><td>[[5,1,3]], [[17,1,5]], [[19,1,5]]</td></tr>
         </tbody>
       </table></div>
-      <h3>Generating larger CB18 protocols</h3>
-      <p><code>tools/gen_cb18_surface.py</code> writes the general <i>t</i>-fault-tolerant protocol of Chamberland &amp; Beverland, Section 3, for a rotated surface code. It produces both the FPDL file and the circuits, for a square <i>d</i>×<i>d</i> lattice or a rectangular <i>d</i>×<i>C</i> one. At <i>d</i>=5 its output is identical to the hand-written [[25,1,5]] protocol.</p>
-<pre><code>tools/gen_cb18_surface.py 5 --cols 6 --out protocols   # [[30,1,5]] on a 5×6 lattice
-tools/gen_cb18_surface.py 5 --cols 9 --out protocols   # [[45,1,5]] on a 5×9 lattice
-tools/gen_cb18_surface.py 7 --out protocols            # [[49,1,7]]</code></pre>
-      <p>Full check with input errors, <code>table</code> method, 2 vCPU with two runs in parallel:</p>
-      <div class="table-scroll"><table>
-        <thead><tr><th>Protocol</th><th class="num">Records</th><th class="num">Time</th><th class="num">Peak memory</th><th>Verdict</th></tr></thead>
-        <tbody>
-          <tr><td>CB18 [[25,1,5]], 5×5</td><td class="num">1,938,025</td><td class="num">332 s</td><td class="num">378 MiB</td><td>accepted</td></tr>
-          <tr><td>CB18 [[30,1,5]], 5×6</td><td class="num">2,997,132</td><td class="num">719 s</td><td class="num">496 MiB</td><td>accepted</td></tr>
-          <tr><td>CB18 [[35,1,5]], 5×7</td><td class="num">4,286,296</td><td class="num">1,368 s</td><td class="num">639 MiB</td><td>accepted</td></tr>
-          <tr><td>CB18 [[45,1,5]], 5×9</td><td class="num">7,554,651</td><td class="num">3,782 s</td><td class="num">1,126 MiB</td><td>accepted</td></tr>
-          <tr><td>CB18 [[49,1,7]], 7×7</td><td class="num">—</td><td class="num">killed after 6,791 s</td><td class="num">over 5.7 GiB</td><td>out of memory</td></tr>
-        </tbody>
-      </table></div>
-      <p>Condition 3 compares each residual set with every error within weight <i>s</i> of the code space. That diagram grows fast with the lattice’s width (2.8 million nodes for <i>s</i>&nbsp;=&nbsp;2 at 5×9), so the verifier takes the intersection before the difference and gives BuDDy a 2<sup>20</sup>-entry operation cache.</p>
-      <p>The syndrome is packed into 64 bits, so codes with more than 65 qubits need that changed first.</p>
     </div>
   </div>
 </section>
+
 
 
 
