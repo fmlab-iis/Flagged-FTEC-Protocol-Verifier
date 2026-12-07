@@ -144,6 +144,12 @@ check: $(BIN) $(TESTS)
 	$(BUILD)/qasm_tests $(QASM_ALL)
 	$(BUILD)/circuit_check_tests $(FPDL_CIRCUIT) $(addprefix --bad ,$(FPDL_CIRCUIT_BAD))
 	$(BUILD)/fqcv_tests tests/expected.txt $(FPDL_D3)
+	@# The distance-3 protocols are written with a straight-line af; their
+	@# while (!tc) forms in tests/loop_forms/ must give the same decision tree.
+	@for f in tests/loop_forms/*.fpdl; do \
+	    n=$$(basename "$$f" .fpdl); \
+	    python3 tools/compare_trees.py --verifier $(BIN) "$$f" "protocols/$$n/$$n.fpdl" > /dev/null || { echo "$$n: tree differs from tests/loop_forms"; exit 1; }; echo "$$n: same tree as its while (!tc) form"; \
+	done
 
 # The website's WebAssembly builds (needs Emscripten); see web/Makefile.
 site: $(SPBDD_STAMP) $(CADICAL_SRC)/.git/HEAD

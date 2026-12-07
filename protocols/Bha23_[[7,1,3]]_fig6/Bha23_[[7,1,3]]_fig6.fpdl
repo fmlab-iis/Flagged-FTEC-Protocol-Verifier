@@ -52,34 +52,24 @@ protocol Bha23_[[7,1,3]]_fig6:
         }
 
     gvar:
-        cnt n = 0;
         bit s = 1;
         bit f = 0;
-        mr m = mr[];
+        mr  m = mr[];
 
-    tc:
-       1: (s != 1) or (f != 0)
-       2: (n == 3) and (s == 1) and (f == 0)
-    
     af:
-        while(!tc) {
-            switch(n) {
-                0: { (s,f) = IZZXXYY_f(); }
-                1: { (s,f) = XIXYZYZ_f(); }
-                2: { (s,f) = ZXYYXZI_f(); }
-            }
-            m.push({s,f});
-            n += 1;
-        }
+        // The circuits measure -P, so s = 1 is the trivial outcome. Measure
+        // the generators one by one with flag circuits, and stop at the first
+        // nontrivial syndrome or flag.
+        (s,f) = IZZXXYY_f(); m.push({s,f});
+        if ((s == 1) and (f == 0)) { (s,f) = XIXYZYZ_f(); m.push({s,f}); }
+        if ((s == 1) and (f == 0)) { (s,f) = ZXYYXZI_f(); m.push({s,f}); }
 
-    ta:
-        1: {
-            bit[6] sb;
+        if ((s == 1) and (f == 0)) {
+            end();
+        }
+        else {
+            bit[6] sb = ⊥;
             (sb,) = FSE_b();
             m.push(sb);
             decode(m);
-        }
-
-        2: {
-            end();
         }

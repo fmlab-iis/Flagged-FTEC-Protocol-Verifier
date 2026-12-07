@@ -36,23 +36,14 @@ protocol LL25_[[5,1,3]]_[2,2]^T:
         bit[4] m = ⊥;
         bit[]  f = ⊥;
 
-    tc:
-        1: (m == 0) and (f == 0)
-        2: ((m != 0) or (f != 0)) and (m != ⊥)
-    
     af:
-        while(!tc) {
-            (m,f) = FSE_f();
-        }
+        (m,f) = FSE_f();
 
-    ta:
-        1: { 
+        if ((m == 0) and (f == 0)) {
             end();
         }
-    
-        2: {
+        else {
             bit[4] mp = ⊥;
             (mp,) = FSE_b();
             decode(mr[m, f, mp]);
         }
-
