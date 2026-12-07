@@ -196,8 +196,20 @@ make check    # runs the tests
     <h2>Formats</h2>
     <div class="doc-body">
       <p>A protocol consists of one <code>.fpdl</code> file and the OpenQASM 3.0 circuits it references. The FPDL program declares the code, the syndrome-extraction circuits and the adaptive control flow. The full grammar is specified in <a href="https://github.com/fmlab-iis/Flagged-FTEC-Protocol-Verifier/blob/main/docs/FPDL.md">docs/FPDL.md</a>.</p>
+      <p>An adaptive flow that runs once is written as straight-line code ending in <code>decode()</code> or <code>end()</code>:</p>
       <pre><code>gvar:
-  bit[4] s = ⊥;
+  bit s = 0;
+  bit f = 0;
+  mr  m = mr[];
+af:
+  (s,f) = XZZXI_f(); m.push({s,f});
+  if ((s == 0) and (f == 0)) { (s,f) = IXZZX_f(); m.push({s,f}); }
+  if ((s == 0) and (f == 0)) { end(); }
+  else { bit[4] e = ⊥; (e,) = FSE_b(); m.push(e); decode(m); }</code></pre>
+      <p>An adaptive flow that repeats rounds is a <code>while (!tc)</code> loop, with terminal conditions <code>tc:</code> and terminal actions <code>ta:</code>. Constants such as <code>const cnt n</code> and <code>const cnt t</code> fix vector widths and conditions in one place, and <code>mod()</code> cycles through circuits.</p>
+      <pre><code>gvar:
+  const cnt n = 5;
+  bit[n - 1] s = ⊥;
 tc:
   1: (s != ⊥)
 af:

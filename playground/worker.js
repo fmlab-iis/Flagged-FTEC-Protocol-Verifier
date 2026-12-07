@@ -2,11 +2,13 @@
 // run can be stopped by terminating its worker, and BuDDy's global state never
 // carries over from one run to the next.
 
-importScripts('ftec.js');
+const V = self.location.search;   // ?v=..., set by app.js
+importScripts('ftec.js' + V);
 
 const post = (type, extra) => postMessage(Object.assign({ type }, extra));
 
 const ready = createFtec({
+  locateFile: path => path + V,
   print: text => post('out', { text }),
   printErr: text => post('out', { text, err: true }),
 }).then(M => { post('ready'); return M; });
