@@ -96,23 +96,24 @@ def qasm(n, d, checks, flagged):
 
 def fpdl(n, d, name, checks):
     t = (d - 1) // 2
-    ns = len(checks)
     nf = sum(1 for _, qs in checks if len(qs) == 4)
     G8 = gen_list(checks, 8)
     G12 = gen_list(checks, 15)
+    # The conditions are written in terms of the gvar constant t; only the
+    # number of them depends on t.
     tcs = []
-    tcs.append((f"((n_c_same == {t + 1} - n_diff - 1 and n_c_same != 0) and n_flag == 0)", "dec_prev"))
-    tcs.append((f"(n_diff == {t} and n_flag == 0)", "b_plain"))
-    tcs.append((f"(n_flag == {t})", "b_flags"))
+    tcs.append(("((n_c_same == t - n_diff and n_c_same != 0) and n_flag == 0)", "dec_prev"))
+    tcs.append(("(n_diff == t and n_flag == 0)", "b_plain"))
+    tcs.append(("(n_flag == t)", "b_flags"))
     for m in range(1, t):
-        tcs.append((f"(n_diff == {t - m} and n_flag == {m})", "b_flags"))
+        tcs.append((f"(n_diff == t - {m} and n_flag == {m})", "b_flags"))
     for m in range(1, t):
         for nd in range(0, t - m):
-            tcs.append((f"(n_same == {t - m - nd} and n_diff == {nd} and n_flag == {m})", "flags_prev"))
+            tcs.append((f"(n_same == t - {m + nd} and n_diff == {nd} and n_flag == {m})", "flags_prev"))
     bodies = {
         "dec_prev": "{ decode(mr[s_prev]); }",
-        "b_plain": "{\n            bit[%d] s = ⊥;\n            (s,) = FSE_b();\n            decode(mr[s]);\n        }" % ns,
-        "b_flags": "{\n            bit[%d] s = ⊥;\n            (s,) = FSE_b();\n            m.push(s);\n            decode(m);\n        }" % ns,
+        "b_plain": "{\n            bit[n - 1] s = ⊥;\n            (s,) = FSE_b();\n            decode(mr[s]);\n        }",
+        "b_flags": "{\n            bit[n - 1] s = ⊥;\n            (s,) = FSE_b();\n            m.push(s);\n            decode(m);\n        }",
         "flags_prev": "{\n            m.push(s_prev);\n            decode(m);\n        }",
     }
     tc_txt = "\n".join(f"        {i + 1}: {c}" for i, (c, _) in enumerate(tcs))
@@ -142,12 +143,15 @@ def fpdl(n, d, name, checks):
         }}
 
     gvar:
+        const cnt n = {n};   // [[n,1,d]]
+        const cnt t = {t};    // (d - 1) / 2
+
         cnt n_c_same = 0;
         cnt n_same = 0;
         cnt n_diff = 0;
         cnt n_flag = 0;
 
-        bit[{ns}] s_prev = ⊥;
+        bit[n - 1] s_prev = ⊥;
         bit diff_prev = 0;
         mr m = mr[];
 
@@ -156,7 +160,7 @@ def fpdl(n, d, name, checks):
 
     af:
         while(!tc) {{
-            bit[{ns}] s = ⊥;
+            bit[n - 1] s = ⊥;
             bit[{nf}] f = ⊥;
             (s, f) = FSE_f();
 

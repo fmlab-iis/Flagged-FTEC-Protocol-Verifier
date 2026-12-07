@@ -92,25 +92,28 @@ protocol CB18_[[25,1,5]]_plain:
         }
 
     gvar:
+        const cnt n = 25;   // [[n,1,d]]
+        const cnt t = 2;    // (d - 1) / 2
+
         cnt n_c_same = 0;
         cnt n_same = 0;
         cnt n_diff = 0;
         cnt n_flag = 0;
 
-        bit[24] s_prev = ⊥;
+        bit[n - 1] s_prev = ⊥;
         bit diff_prev = 0;
         mr m = mr[];
 
     tc:
-        1: ((n_c_same == 3 - n_diff - 1 and n_c_same != 0) and n_flag == 0)
-        2: (n_diff == 2 and n_flag == 0)
-        3: (n_flag == 2)
-        4: (n_diff == 1 and n_flag == 1)
-        5: (n_same == 1 and n_diff == 0 and n_flag == 1)
+        1: ((n_c_same == t - n_diff and n_c_same != 0) and n_flag == 0)
+        2: (n_diff == t and n_flag == 0)
+        3: (n_flag == t)
+        4: (n_diff == t - 1 and n_flag == 1)
+        5: (n_same == t - 1 and n_diff == 0 and n_flag == 1)
 
     af:
         while(!tc) {
-            bit[24] s = ⊥;
+            bit[n - 1] s = ⊥;
             bit[16] f = ⊥;
             (s, f) = FSE_f();
 
@@ -142,18 +145,18 @@ protocol CB18_[[25,1,5]]_plain:
     ta:
         1: { decode(mr[s_prev]); }
         2: {
-            bit[24] s = ⊥;
+            bit[n - 1] s = ⊥;
             (s,) = FSE_b();
             decode(mr[s]);
         }
         3: {
-            bit[24] s = ⊥;
+            bit[n - 1] s = ⊥;
             (s,) = FSE_b();
             m.push(s);
             decode(m);
         }
         4: {
-            bit[24] s = ⊥;
+            bit[n - 1] s = ⊥;
             (s,) = FSE_b();
             m.push(s);
             decode(m);
