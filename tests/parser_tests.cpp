@@ -324,5 +324,136 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // mod(a, b) cycles through circuits inside the af loop.
+    const std::string three_se =
+        "protocol cyc: code: [[1,1,1]] [[I]] se: "
+        "a { file: \"a.qasm\" qd: q qm: q g: [[I]] } "
+        "b { file: \"b.qasm\" qd: q qm: q g: [[I]] } "
+        "c { file: \"c.qasm\" qd: q qm: q g: [[I]] } ";
+    for (const std::string divisor : {"3", "p"}) {
+        const auto cycled = fpdl::Parser::parse_string(
+            three_se +
+            "gvar: const cnt p = 3; cnt n = 0; bit x = 0; "
+            "tc: 1: n == 6 "
+            "af: while(!tc) { "
+            "  switch(mod(n, " + divisor + ")) { "
+            "    0: { (x,) = a(); } 1: { (x,) = b(); } 2: { (x,) = c(); } "
+            "  } "
+            "  n++; "
+            "} "
+            "ta: 1: { end(); }",
+            "cyc.fpdl", symbolic_options);
+        std::string order;
+        if (cycled.paths.size() == 1) {
+            for (const auto& event : cycled.paths[0].events) order += event.se_name;
+        }
+        if (order != "abcabc") {
+            std::cerr << "switch(mod(n, " << divisor << ")) ran '" << order
+                      << "', expected 'abcabc'\n";
+            return 1;
+        }
+    }
+    const auto mod_af = [&](const std::string& extra_gvar, const std::string& selector) {
+        return three_se + "gvar: cnt n = 0; bit x = 0; " + extra_gvar +
+               " tc: 1: n == 3 af: while(!tc) { switch(" + selector +
+               ") { default: { (x,) = a(); } } n++; } ta: 1: { end(); }";
+    };
+    if (!rejects(mod_af("", "mod(n, 0)"))) {
+        std::cerr << "mod() by zero was accepted\n";
+        return 1;
+    }
+    if (!rejects(mod_af("cnt k = 2;", "mod(n, k)"))) {
+        std::cerr << "mod() by a variable (not a constant) was accepted\n";
+        return 1;
+    }
+
+    // const: a fixed value usable in widths and terminal conditions, and
+    // never written.
+    const auto constant = fpdl::Parser::parse_string(
+        three_se +
+        "gvar: const cnt n = 5; const cnt t = (n - 1) - 2; "
+        "cnt rounds = 0; bit[n - 1] v = [0, 0, 0, 0]; bit[mod(n, t) + 1] w = [0, 0]; bit x = 0; "
+        "tc: 1: rounds == t "
+        "af: while(!tc) { (x,) = a(); rounds++; } "
+        "ta: 1: { end(); }",
+        "const.fpdl", symbolic_options);
+    if (constant.paths.size() != 1 || constant.paths[0].events.size() != 2) {
+        std::cerr << "tc with a const cnt did not stop after t = 2 rounds\n";
+        return 1;
+    }
+    const auto const_af = [&](const std::string& gvar, const std::string& body) {
+        return three_se + "gvar: " + gvar +
+               " bit x = 0; tc: 1: true af: while(!tc) { " + body + " } ta: 1: { end(); }";
+    };
+    const std::vector<std::pair<std::string, std::pair<std::string, std::string>>> const_errors = {
+        {"a const written with =", {"const cnt t = 2;", "t = 3;"}},
+        {"a const incremented", {"const cnt t = 2;", "t++;"}},
+        {"a const added to", {"const cnt t = 2;", "t += 1;"}},
+        {"a const as an SE target", {"const bit t = 0;", "(t,) = a();"}},
+        {"a const pushed to", {"const mr t = mr[];", "t.push(x);"}},
+        {"a const without an initial value", {"const cnt t;", ""}},
+        {"a const cnt from a variable", {"cnt k = 2; const cnt t = k;", ""}},
+        {"a width from a variable", {"cnt k = 2; bit[k] v = ⊥;", ""}},
+        {"a negative width", {"const cnt t = 2; bit[t - 3] v = ⊥;", ""}},
+        {"a const declared again", {"const cnt t = 2;", "cnt t = 0;"}},
+    };
+    for (const auto& [what, source] : const_errors) {
+        if (!rejects(const_af(source.first, source.second))) {
+            std::cerr << what << " was accepted\n";
+            return 1;
+        }
+    }
+
+    // A straight-line af: no tc:/ta:, decode() and end() in af itself, and
+    // an implicit end() at the bottom.
+    const std::string two_se =
+        "protocol straight: code: [[1,1,1]] [[I]] se: "
+        "flagged { file: \"flagged.qasm\" qd: q qm: q qf: qf g: [[I]] #-flag: 1 } "
+        "plain { file: \"plain.qasm\" qd: q qm: q g: [[I]] } ";
+    const auto straight = fpdl::Parser::parse_string(
+        two_se +
+        "gvar: bit s = 0; bit f = 0; bit x = ⊥; "
+        "af: "
+        "  (s, f) = flagged(); "
+        "  if ((s == 0) and (f == 0)) { end(); } "
+        "  else if (s == 1) { (x,) = plain(); decode(mr[s, f, x]); } "
+        "  else { (x,) = plain(); }",
+        "straight.fpdl", symbolic_options);
+    std::set<std::string> outcomes;
+    for (const auto& path : straight.paths) {
+        if (!path.terminated || path.terminal_condition || path.assertion_error) {
+            std::cerr << "a straight-line af path did not terminate cleanly\n";
+            return 1;
+        }
+        outcomes.insert(path.terminal_action + std::to_string(path.events.size()));
+    }
+    if (outcomes != std::set<std::string>{"end1", "decode2", "end2"} ||
+        straight.paths.size() != 3) {
+        std::cerr << "a straight-line af did not give end / decode / implicit end paths\n";
+        return 1;
+    }
+    const std::vector<std::pair<std::string, std::string>> straight_errors = {
+        {"a straight-line af with tc:",
+         "gvar: bit s = 0; tc: 1: true af: (s,) = plain(); end();"},
+        {"a straight-line af with ta:",
+         "gvar: bit s = 0; af: (s,) = plain(); ta: 1: { end(); }"},
+        {"check() in a straight-line af",
+         "gvar: bit s = 0; af: (s,) = plain(); check(); end();"},
+        {"a statement after end() in a straight-line af",
+         "gvar: bit s = 0; af: end(); (s,) = plain();"},
+        {"break outside any loop in a straight-line af",
+         "gvar: bit s = 0; af: (s,) = plain(); break;"},
+        {"while (!tc) without tc:",
+         "gvar: bit s = 0; af: while(!tc) { (s,) = plain(); } ta: 1: { end(); }"},
+        {"decode() in a loop af",
+         "gvar: bit s = 0; tc: 1: true af: while(!tc) { decode(mr[s]); } ta: 1: { end(); }"},
+    };
+    for (const auto& [what, source] : straight_errors) {
+        if (!rejects(two_se + source)) {
+            std::cerr << what << " was accepted\n";
+            return 1;
+        }
+    }
+
     return 0;
 }

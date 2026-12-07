@@ -256,9 +256,29 @@ public:
         sections.push_back({"code", parse_code()});
         sections.push_back({"se", parse_se()});
         sections.push_back({"gvar", parse_gvar()});
-        sections.push_back({"tc", parse_tc()});
+        std::optional<SourceLocation> tc_location;
+        if (section("tc")) {
+            tc_location = current().location;
+            sections.push_back({"tc", parse_tc()});
+        }
+        const auto af_location = current().location;
         sections.push_back({"af", parse_af()});
-        sections.push_back({"ta", parse_ta()});
+        if (straight_af_) {
+            // A straight-line af runs once and ends in its own decode() or
+            // end(); there is no round loop for tc: to stop, so tc: and ta:
+            // would be dead text.
+            if (tc_location) {
+                fail_at(*tc_location, "tc: is used only with af: while (!tc) { ... }; "
+                                      "a straight-line af ends with decode() or end() itself");
+            }
+            if (section("ta")) {
+                fail("ta: is used only with af: while (!tc) { ... }; "
+                     "a straight-line af ends with decode() or end() itself");
+            }
+        } else {
+            if (!tc_location) fail_at(af_location, "af: while (!tc) needs a tc: section");
+            sections.push_back({"ta", parse_ta()});
+        }
         expect_kind(TokenKind::End, "end of file");
 
         if (tc_ids_ != tp_ids_) {
@@ -612,7 +632,10 @@ private:
         expect(":");
         std::vector<NodeId> declarations;
         parsing_globals_ = true;
-        while (!section("tc")) declarations.push_back(parse_declaration());
+        while (!section("tc") && !section("af")) {
+            if (check_kind(TokenKind::End)) fail("expected af: after gvar:");
+            declarations.push_back(parse_declaration());
+        }
         parsing_globals_ = false;
         return sequence("GlobalVariables", declarations, start);
     }
@@ -636,15 +659,35 @@ private:
     NodeId parse_af() {
         const auto start = expect("af").location;
         expect(":");
-        expect("while");
-        expect("(");
-        expect("!");
-        expect("tc");
-        expect(")");
-        ++loop_depth_;
-        const auto body = parse_block(false);
-        --loop_depth_;
-        return make("AdaptiveFlow", "", {{"body", body}}, start);
+        if (check("while") && current(1).text == "(" && current(2).text == "!" &&
+            current(3).text == "tc") {
+            expect("while");
+            expect("(");
+            expect("!");
+            expect("tc");
+            expect(")");
+            ++loop_depth_;
+            const auto body = parse_block(false);
+            --loop_depth_;
+            return make("AdaptiveFlow", "", {{"body", body}}, start);
+        }
+
+        // Straight-line form: the statements up to the end of the file run
+        // once, top to bottom, and each path ends in its own decode() or
+        // end() (or reaches the end of af, which is an implicit end()).
+        straight_af_ = true;
+        std::vector<NodeId> statements;
+        bool definitely_terminated = false;
+        while (!check_kind(TokenKind::End) && !section("ta") && !section("tc")) {
+            if (definitely_terminated) fail("reachable syntax follows non-returning terminal action");
+            auto statement = parse_statement(false);
+            const auto& node = ast_.node(statement);
+            if (node.kind == "Decode" || node.kind == "End") definitely_terminated = true;
+            statements.push_back(statement);
+        }
+        if (statements.empty()) fail_at(start, "af: is empty");
+        const auto body = sequence("Block", statements, start);
+        return make("AdaptiveFlow", "straight", {{"body", body}}, start);
     }
 
     NodeId parse_ta() {
@@ -667,7 +710,8 @@ private:
 
     bool type_start() const {
         if (current().kind != TokenKind::Identifier) return false;
-        return current().text == "bit" || current().text == "cnt" ||
+        return current().text == "const" ||
+               current().text == "bit" || current().text == "cnt" ||
                current().text == "mr" || current().text == "se";
     }
 
@@ -695,7 +739,19 @@ private:
         }
         while (match("[")) {
             spelling += "[";
-            if (check_kind(TokenKind::Number)) spelling += advance().text;
+            if (!check("]")) {
+                // A width is a constant: an integer or an expression over
+                // integers and const cnt variables, e.g. bit[n - 1]. It is
+                // folded here, so the rest of the front end sees bit[16].
+                const auto width_start = current().location;
+                const auto width = constant_value(parse_additive());
+                if (!width) {
+                    fail_at(width_start, "vector width must be a constant: an integer, a const cnt, "
+                                         "or + - mod() over them");
+                }
+                if (*width < 0) fail_at(width_start, "vector width is negative");
+                spelling += std::to_string(*width);
+            }
             expect("]");
             spelling += "]";
         }
@@ -704,15 +760,72 @@ private:
 
     NodeId parse_declaration() {
         const auto start = current().location;
+        const bool is_const = match("const");
         const auto type = parse_type();
         const auto name = expect_kind(TokenKind::Identifier, "variable name");
         if (parsing_globals_ && !global_names_.insert(name.text).second) {
             fail_at(name.location, "duplicate global variable '" + name.text + "'");
         }
+        if (const_names_.contains(name.text)) {
+            fail_at(name.location, "'" + name.text + "' is a constant and cannot be declared again");
+        }
+        if (is_const && !parsing_globals_ && declared_names_.contains(name.text)) {
+            fail_at(name.location, "'" + name.text + "' is already a variable and cannot become a constant");
+        }
         std::vector<SyntaxEdge> edges{{"type", type.node}};
-        if (match("=")) edges.push_back({"initializer", parse_expression()});
+        std::optional<NodeId> initializer;
+        if (match("=")) {
+            initializer = parse_expression();
+            edges.push_back({"initializer", *initializer});
+        }
+        if (is_const) {
+            if (!initializer) fail_at(name.location, "constant '" + name.text + "' needs an initial value");
+            const_names_.insert(name.text);
+            if (type.spelling == "cnt") {
+                const auto value = constant_value(*initializer);
+                if (!value) {
+                    fail_at(name.location, "const cnt '" + name.text + "' must be initialized with a "
+                                           "constant expression");
+                }
+                if (*value < 0) fail_at(name.location, "const cnt '" + name.text + "' is negative");
+                const_values_[name.text] = *value;
+            }
+        }
+        declared_names_.insert(name.text);
         expect(";");
         return make("Declaration", name.text, std::move(edges), start);
+    }
+
+    // The value of an expression built only from integers, const cnt
+    // variables, + - and mod(), or nothing if it reads anything else.
+    std::optional<long long> constant_value(NodeId id) const {
+        const auto& node = ast_.node(id);
+        if (node.kind == "Integer") return std::stoll(node.value);
+        if (node.kind == "Identifier") {
+            if (const auto found = const_values_.find(node.value); found != const_values_.end()) {
+                return found->second;
+            }
+            return std::nullopt;
+        }
+        if (node.kind == "Binary" && (node.value == "+" || node.value == "-")) {
+            const auto lhs = constant_value(node.edges[0].target);
+            const auto rhs = constant_value(node.edges[1].target);
+            if (!lhs || !rhs) return std::nullopt;
+            return node.value == "+" ? *lhs + *rhs : *lhs - *rhs;
+        }
+        if (node.kind == "Call" && node.value == "mod") {
+            const auto lhs = constant_value(node.edges[0].target);
+            const auto rhs = constant_value(node.edges[1].target);
+            if (!lhs || !rhs || *rhs <= 0) return std::nullopt;
+            return ((*lhs % *rhs) + *rhs) % *rhs;
+        }
+        return std::nullopt;
+    }
+
+    void reject_constant_write(const std::string& name, SourceLocation location) const {
+        if (const_names_.contains(name)) {
+            fail_at(location, "'" + name + "' is a constant and cannot be changed");
+        }
     }
 
     NodeId parse_block(bool terminating_policy) {
@@ -753,12 +866,17 @@ private:
         if (check("check")) {
             const auto location = advance().location;
             if (in_tp_) fail_at(location, "check() is forbidden in a terminal action");
+            if (straight_af_) {
+                fail_at(location, "check() needs af: while (!tc); a straight-line af has no terminal conditions");
+            }
             expect("("); expect(")"); expect(";");
             return make("CheckTerminalConditions", "", {}, location);
         }
         if (check("decode")) {
             const auto location = advance().location;
-            if (!in_tp_) fail_at(location, "decode() is valid only in a terminal action");
+            if (!in_tp_ && !straight_af_) {
+                fail_at(location, "decode() is valid only in a terminal action or a straight-line af");
+            }
             expect("(");
             const auto record = parse_expression();
             expect(")"); expect(";");
@@ -766,7 +884,9 @@ private:
         }
         if (check("end")) {
             const auto location = advance().location;
-            if (!in_tp_) fail_at(location, "end() is valid only in a terminal action");
+            if (!in_tp_ && !straight_af_) {
+                fail_at(location, "end() is valid only in a terminal action or a straight-line af");
+            }
             expect("("); expect(")"); expect(";");
             return make("End", "", {}, location);
         }
@@ -850,12 +970,17 @@ private:
     NodeId parse_tuple_assignment() {
         const auto start = expect("(").location;
         std::vector<NodeId> targets;
-        targets.push_back(leaf("Identifier", expect_kind(TokenKind::Identifier, "tuple target").text, start));
+        {
+            const auto first = expect_kind(TokenKind::Identifier, "tuple target");
+            reject_constant_write(first.text, first.location);
+            targets.push_back(leaf("Identifier", first.text, start));
+        }
         bool saw_comma = false;
         while (match(",")) {
             saw_comma = true;
             if (check(")")) break;
             const auto target = expect_kind(TokenKind::Identifier, "tuple target");
+            reject_constant_write(target.text, target.location);
             targets.push_back(leaf("Identifier", target.text, target.location));
         }
         if (!saw_comma) fail_at(start, "single-element SE tuple must use a trailing comma, for example (s,)");
@@ -876,6 +1001,7 @@ private:
 
     NodeId parse_simple_statement() {
         const auto name = expect_kind(TokenKind::Identifier, "assignment target");
+        reject_constant_write(name.text, name.location);
         NodeId lhs = leaf("Identifier", name.text, name.location);
         while (match("[")) {
             const auto index = parse_expression();
@@ -988,6 +1114,23 @@ private:
         if (check_kind(TokenKind::String)) {
             advance();
             return leaf("String", token.text, token.location);
+        }
+        // mod(a, b): the nonnegative remainder of a cnt by a positive
+        // constant. An empty argument list would be an SE call, so `mod()`
+        // is left alone.
+        if (check("mod") && current(1).text == "(" && current(2).text != ")") {
+            advance(); expect("(");
+            const auto dividend = parse_expression();
+            expect(",");
+            const auto divisor_start = current().location;
+            const auto divisor = parse_expression();
+            expect(")");
+            const auto value = constant_value(divisor);
+            if (!value || *value <= 0) {
+                fail_at(divisor_start, "the second argument of mod() must be a positive constant: "
+                                       "an integer or a const cnt");
+            }
+            return make("Call", "mod", {{"arg0", dividend}, {"arg1", divisor}}, token.location);
         }
         if (check_kind(TokenKind::Identifier)) {
             advance();
@@ -1537,6 +1680,15 @@ private:
             }
             if (comparison) return {*comparison ? "true" : "false", {}, comparison, false};
             return {text, {}, {}, false};
+        }
+        if (node.kind == "Call" && node.value == "mod") {
+            const auto lhs = evaluate(required_edge(id, "arg0"), state);
+            const auto rhs = evaluate(required_edge(id, "arg1"), state);
+            if (lhs.integer && rhs.integer && *rhs.integer > 0) {
+                const auto value = ((*lhs.integer % *rhs.integer) + *rhs.integer) % *rhs.integer;
+                return {std::to_string(value), value, {}, false};
+            }
+            return {"mod(" + lhs.text + ", " + rhs.text + ")", {}, {}, false};
         }
         if (node.kind == "VectorLiteral" || node.kind == "MeasurementRecordLiteral" ||
             node.kind == "BitConcatenation") {
@@ -2163,10 +2315,60 @@ private:
         return {std::move(state)};
     }
 
+    std::vector<SymbolicPath> collect_paths(NodeId root, std::vector<ExecutionState>& completed) {
+        if (truncated_) {
+            diagnostics_.push_back({Diagnostic::Severity::Warning, syntax(root).location,
+                "symbolic path expansion reached max_paths; output is truncated"});
+        }
+        std::vector<SymbolicPath> paths;
+        paths.reserve(completed.size());
+        for (auto& state : completed) paths.push_back(std::move(state.path));
+        cap(paths);
+        return paths;
+    }
+
+    // A straight-line af: one pass over its statements, which play the part
+    // of a single round followed by a terminal action. Every path ends in its
+    // own decode() or end(); falling off the end is an implicit end().
+    std::vector<SymbolicPath> expand_straight(NodeId root, NodeId af_body) {
+        ExecutionState initial;
+        for (const auto declaration : children(required_edge(root, "gvar"))) {
+            execute_declaration(declaration, initial);
+        }
+        // Like a terminal action, every branch is taken symbolically: the
+        // statements both pick the circuits and build the decode() record.
+        mark_all_policy_controls(af_body);
+
+        std::vector<ExecutionState> completed;
+        if (!consume(initial)) {
+            completed.push_back(std::move(initial));
+            return collect_paths(root, completed);
+        }
+        initial.round = 1;
+        initial.path.rounds = 1;
+        initial.phase = "af";
+        auto states = execute_block(af_body, {std::move(initial)});
+        for (auto& state : states) {
+            if (state.signal == Signal::Normal) {
+                if (consume(state)) {
+                    state.signal = Signal::Terminated;
+                    state.path.terminated = true;
+                    state.path.terminal_action = "end";
+                }
+            } else if (state.signal == Signal::Break || state.signal == Signal::Continue) {
+                set_error(state, "break/continue escaped the adaptive flow");
+            }
+            completed.push_back(std::move(state));
+        }
+        cap(completed);
+        return collect_paths(root, completed);
+    }
+
     std::vector<SymbolicPath> expand_paths(NodeId root) {
         const auto globals = required_edge(root, "gvar");
-        const auto tc_section = required_edge(root, "tc");
         const auto af = required_edge(root, "af");
+        if (syntax(af).value == "straight") return expand_straight(root, required_edge(af, "body"));
+        const auto tc_section = required_edge(root, "tc");
         const auto ta_section = required_edge(root, "ta");
         terminal_conditions_ = children(tc_section);
         for (const auto policy : children(ta_section)) {
@@ -2217,16 +2419,7 @@ private:
             cap(completed);
             frontier = std::move(next_round);
         }
-
-        if (truncated_) {
-            diagnostics_.push_back({Diagnostic::Severity::Warning, syntax(root).location,
-                "symbolic path expansion reached max_paths; output is truncated"});
-        }
-        std::vector<SymbolicPath> paths;
-        paths.reserve(completed.size());
-        for (auto& state : completed) paths.push_back(std::move(state.path));
-        cap(paths);
-        return paths;
+        return collect_paths(root, completed);
     }
 
     std::vector<Token> tokens_;
@@ -2269,6 +2462,10 @@ private:
     std::set<std::string> tc_ids_;
     std::set<std::string> tp_ids_;
     bool parsing_globals_ = false;
+    bool straight_af_ = false;
+    std::set<std::string> const_names_;
+    std::set<std::string> declared_names_;
+    std::unordered_map<std::string, long long> const_values_;
     bool parsing_tc_ = false;
     bool in_tp_ = false;
     std::size_t loop_depth_ = 0;

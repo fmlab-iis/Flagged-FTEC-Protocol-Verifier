@@ -9,8 +9,20 @@ protocol <protocol_name>:
     se:   ...
     gvar: ...
     tc:   ...
-    af:   ...
+    af:   while (!tc) { ... }
     ta:   ...
+```
+
+A protocol that needs no repeated rounds can leave out `tc:` and `ta:` and
+write `af:` as straight-line code that ends in its own `decode()` or `end()`
+(see [Straight-line form](#straight-line-form)):
+
+```fpdl
+protocol <protocol_name>:
+    code: ...
+    se:   ...
+    gvar: ...
+    af:   ...
 ```
 
 This document uses **parser** as shorthand for the complete FPDL front end. In
@@ -23,7 +35,7 @@ An FPDL protocol is valid only if the parser can establish all of the following:
 
 1. The program is well typed.
 2. No fixed-length vector is partially assigned.
-3. The terminal conditions are mutually exclusive: no two distinct conditions
+3. The terminal conditions, if any, are mutually exclusive: no two distinct conditions
    `tc[i]` and `tc[j]` can be true in the same reachable program state.
 4. Every possible execution path reaches a terminal condition after finitely
    many adaptive-flow rounds, and no internal loop can execute forever within a
@@ -195,6 +207,26 @@ Local variables use the same declaration syntax inside a block. A local
 variable has block scope and is initialized each time execution enters its
 declaration. Loop variables must be declared before use and may be modified.
 
+### Constants
+
+A declaration may start with `const`. A constant must be given its value
+where it is declared and can never change: assigning to it, `++`, `+=`,
+`push`, and using it as an SE tuple target are all static errors, and its name
+cannot be declared again.
+
+```fpdl
+gvar:
+    const cnt n = 17;          // [[n,1,d]]
+    const cnt t = 2;           // (d - 1) / 2
+    bit[n - 1] s_prev = ⊥;     // one bit per generator
+```
+
+A `const cnt` must be initialized with a constant expression: integers,
+earlier `const cnt` variables, `+`, `-` and `mod()`. Such a constant can then
+give a vector width (`bit[n - 1]`) and can be read in a terminal condition
+like any other global (`tc: 2: (n_diff == t and n_flag == 0)`), so changing
+the code size or the number of tolerated faults means editing one line.
+
 ### Scalar and record types
 
 | Type | Domain | Meaning |
@@ -227,6 +259,10 @@ bit[]  open  = [];          # arbitrary length
 bit[][] rows = [];          # vector of arbitrary-length bit-vectors
 se<(bit, bit[])>[] circuits = []; # flagged SEs with compatible signatures
 ```
+
+The width of a fixed-length vector is a constant expression: an integer, a
+`const cnt`, or `+`, `-` and `mod()` over them, such as `bit[n - 1]`. A width
+that reads a variable is a static error.
 
 A fixed-length vector is atomic with respect to assignment: it must be assigned
 as a complete value and cannot be partially assigned. Indexed assignment to a
@@ -303,6 +339,9 @@ between those top-level record elements. Records are not implicitly flattened.
 ---
 
 ## `tc` — terminal conditions
+
+`tc:` and `ta:` go with the loop form `af: while (!tc) { ... }`, and that form
+requires them. A straight-line `af` has neither.
 
 ```fpdl
 tc:
@@ -404,6 +443,47 @@ this error is unreachable.
 For an outer `while (!tc)`, `continue;` therefore proceeds to its implicit
 terminal-condition check.
 
+### Straight-line form
+
+When the protocol does not repeat rounds, `af:` can be written as ordinary
+statements instead of `while (!tc) { ... }`. They run once, from top to
+bottom, and every path ends in its own `decode()` or `end()`; reaching the end
+of `af` without either is an implicit `end()`, as at the end of a `ta` entry.
+There is no `tc:` and no `ta:`, and `check()` is not available. All other
+statements, including `if`, `switch` and inner `while` loops, can be used.
+
+The `[[5,1,3]]` protocol of Chao and Reichardt, for example, measures the
+four generators one at a time with flag circuits and stops at the first
+nontrivial outcome:
+
+```fpdl
+gvar:
+    bit s = 0;
+    bit f = 0;
+    mr  m = mr[];
+
+af:
+    (s,f) = XZZXI_f(); m.push({s,f});
+    if ((s == 0) and (f == 0)) { (s,f) = IXZZX_f(); m.push({s,f}); }
+    if ((s == 0) and (f == 0)) { (s,f) = XIXZZ_f(); m.push({s,f}); }
+    if ((s == 0) and (f == 0)) { (s,f) = ZXIXZ_f(); m.push({s,f}); }
+
+    if ((s == 0) and (f == 0)) {
+        end();
+    }
+    else {
+        bit[4] s_full = ⊥;
+        (s_full,) = FSE_b();
+        m.push(s_full);
+        decode(m);
+    }
+```
+
+This is the same decision tree as the `while (!tc)` version with
+`tc: 1: (s != 0) or (f != 0)` and `2: (n == 4) and (s == 0) and (f == 0)`;
+`tools/compare_trees.py` checks such a claim by running both trees on every
+outcome of every circuit.
+
 ### Expressions and execution primitives
 
 - `(s,) = g1();` — execute an unflagged SE and unpack its one-element result tuple.
@@ -412,6 +492,9 @@ terminal-condition check.
 - `a++;` — add one to a `cnt`.
 - `a += b;` — add one `cnt` to another.
 - `a + b`, `a - b` — counter arithmetic.
+- `mod(a, b)` — the remainder of the `cnt` `a` divided by `b`, a `cnt`. `b`
+  must be a positive constant (an integer or a `const cnt`). For example,
+  `switch (mod(n, 3)) { ... }` cycles through three cases as `n` counts up.
 - `a[i]` — read element `i` using zero-based indexing.
 - `a.push(b);` — append `b` as one element of an arbitrary-length vector or
   measurement record.
@@ -440,7 +523,8 @@ assignments, structured-record operations, and control flow. Every possible
 terminal-action path must itself finish within the BMC bound. `check()` is
 valid only in `af` and is forbidden in `ta`.
 
-The explicit terminal actions are:
+The explicit terminal actions are the following. They may also be used in a
+straight-line `af`, and nowhere else.
 
 - `decode(<lookup_record>);` — invoke an external LUT decoder; `<lookup_record>`
   must have type `mr`.
