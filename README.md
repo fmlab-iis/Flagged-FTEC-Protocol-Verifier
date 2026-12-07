@@ -51,6 +51,7 @@ make check    # builds and runs the tests
 
 ./build/ftec-verify "protocols/CR17_[[5,1,3]]/CR17_[[5,1,3]].fpdl" --explain
 ```
+> Note : `.qasm` files are specified in `.fpdl` using relative paths
 
 | Option | Description |
 |---|---|
@@ -63,7 +64,7 @@ make check    # builds and runs the tests
 
 The output reports circuit validity bugs, protocol validity bugs (control-flow
 and flag bugs) and correctability bugs, each with a counterexample, and the
-verdict `FTEC : accepted` or `rejected`.
+FTEC verdict.
 
 ## Results
 
