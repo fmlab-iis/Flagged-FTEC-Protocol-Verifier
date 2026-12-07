@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="assets/site.css?v=20261207i">
+<link rel="stylesheet" href="assets/site.css?v=20261208a">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -36,21 +36,46 @@
   <ol class="flow-steps">
     <li class="flow-step">
       <h2><span class="step">1</span>Write FPDL</h2>
-      <svg viewBox="0 0 320 200" role="img" aria-label="A small decision tree: start, a flagged circuit, then either decode or another circuit depending on its outcomes.">
-        <g class="ft-edge"><path class="a-draw" style="--d:.35s" pathLength="1" d="M62 100 H88"/><path class="a-draw" style="--d:1s" pathLength="1" d="M168 100 C186 100 186 52 204 52"/><path class="a-draw" style="--d:1s" pathLength="1" d="M168 100 C186 100 186 148 204 148"/><path class="a-draw" style="--d:1.75s" pathLength="1" d="M262 52 H268"/></g>
-        <g class="ft-arrow"><path class="a-in" style="--d:.6s" d="M88 96 l7 4 l-7 4z"/><path class="a-in" style="--d:1.35s" d="M204 48 l7 4 l-7 4z"/><path class="a-in" style="--d:1.35s" d="M204 144 l7 4 l-7 4z"/><path class="a-in" style="--d:1.95s" d="M268 48 l7 4 l-7 4z"/></g>
-        <g class="a-pop" style="--d:.1s"><rect class="ft-start" x="10" y="88" width="52" height="24" rx="6"/><text class="ft-t" x="36" y="104" text-anchor="middle">start</text></g>
-        <g class="a-pop" style="--d:.65s"><rect class="ft-af" x="96" y="86" width="72" height="28" rx="3"/><text class="ft-mono" x="132" y="104" text-anchor="middle">XZZXI_f</text></g>
-        <g class="a-in" style="--d:1.1s"><text class="ft-guard" x="174" y="30">flag raised</text>
-        <text class="ft-guard" x="174" y="128">no flag</text></g>
-        <g class="a-pop" style="--d:1.4s"><rect class="ft-ta" x="211" y="38" width="52" height="28" rx="3"/><text class="ft-mono" x="237" y="56" text-anchor="middle">FSE</text></g>
-        <g class="a-pop" style="--d:2s"><circle class="ft-dec" cx="296" cy="52" r="21"/><text class="ft-t small" x="296" y="56" text-anchor="middle">decode</text></g>
-        <g class="a-pop" style="--d:1.4s"><rect class="ft-af" x="211" y="134" width="72" height="28" rx="3"/><text class="ft-mono" x="247" y="152" text-anchor="middle">IXZZX_f</text>
-        <text class="ft-dots" x="292" y="152">…</text></g>
-        <g class="ft-file a-in" style="--d:2.3s"><rect x="20" y="172" width="86" height="20" rx="3"/><text x="63" y="186" text-anchor="middle">protocol.fpdl</text></g>
-        <g class="ft-file a-in" style="--d:2.3s"><rect x="114" y="172" width="82" height="20" rx="3"/><text x="155" y="186" text-anchor="middle">circuits.qasm</text></g>
-      </svg>
-      <p>The protocol is an FPDL program: a decision tree over syndrome-extraction circuits written in OpenQASM, branching on their outcomes and ending in a decode.</p>
+      <svg viewBox="0 0 320 200" role="img" aria-label="An FPDL program on the left; as each statement runs, the decision tree on the right grows: a flagged circuit, a branch on its outcome, a second circuit, then end() or a full syndrome extraction and decode()."><rect class="o-codebg" x="4" y="8" width="148" height="150"/>
+<rect class="o-hl a-flash" style="--d:0.1s" x="6" y="13" width="144" height="12"/>
+<rect class="o-hl a-flash" style="--d:0.45s" x="6" y="26" width="144" height="12"/>
+<rect class="o-hl a-flash" style="--d:0.85s" x="6" y="39" width="144" height="12"/>
+<rect class="o-hl a-flash" style="--d:1.2s" x="6" y="52" width="144" height="12"/>
+<rect class="o-hl a-flash" style="--d:1.55s" x="6" y="78" width="144" height="25"/>
+<rect class="o-hl a-flash" style="--d:1.95s" x="6" y="104" width="144" height="38"/>
+<text class="o-code" x="10.0" y="22">af:</text>
+<text class="o-code" x="20.2" y="35">(s,f) = XZZXI_f();</text>
+<text class="o-code" x="20.2" y="48">if (s == 0 and f == 0) {</text>
+<text class="o-code" x="30.4" y="61">(s,f) = IXZZX_f();</text>
+<text class="o-code" x="20.2" y="74">}</text>
+<text class="o-code" x="20.2" y="87">if (s == 0 and f == 0) {</text>
+<text class="o-code" x="30.4" y="100">end();</text>
+<text class="o-code" x="20.2" y="113">} else {</text>
+<text class="o-code" x="30.4" y="126">(e,) = FSE_b();</text>
+<text class="o-code" x="30.4" y="139">decode(m);</text>
+<text class="o-code" x="20.2" y="152">}</text>
+<g class="ft-edge">
+<path class="a-draw " style="--d:0.45s;--t:0.35s" pathLength="1" d="M239 26 C239 38 239 32 239 44"/>
+<path class="a-draw " style="--d:0.95s;--t:0.35s" pathLength="1" d="M239 61 C239 73 205 72 205 84"/>
+<path class="a-draw " style="--d:0.95s;--t:0.35s" pathLength="1" d="M239 61 C239 73 283 72 283 84"/>
+<path class="a-draw " style="--d:1.65s;--t:0.35s" pathLength="1" d="M205 101 C205 113 180 112 180 124"/>
+<path class="a-draw " style="--d:2.0s;--t:0.35s" pathLength="1" d="M205 101 C205 113 232 112 232 124"/>
+<path class="a-draw " style="--d:2.0s;--t:0.35s" pathLength="1" d="M283 101 C283 113 283 112 283 124"/>
+<path class="a-draw " style="--d:2.3s;--t:0.35s" pathLength="1" d="M232 141 C232 153 232 150 232 162"/>
+</g>
+<g class="a-pop" style="--d:0.2s"><rect class="ft-start" x="219.0" y="10" width="40" height="16" rx="2"/><text class="o-nt" x="239" y="21" text-anchor="middle">start</text></g>
+<g class="a-pop" style="--d:0.6s"><rect class="ft-af" x="216.5" y="44" width="45.0" height="16" rx="2"/><text class="o-nt" x="239" y="55" text-anchor="middle">XZZXI_f</text></g>
+<text class="o-g a-in" style="--d:1.05s" x="212" y="71" text-anchor="end">0,0</text>
+<text class="o-g a-in" style="--d:1.05s" x="266" y="71" text-anchor="start">else</text>
+<g class="a-pop" style="--d:1.3s"><rect class="ft-af" x="182.5" y="84" width="45.0" height="16" rx="2"/><text class="o-nt" x="205" y="95" text-anchor="middle">IXZZX_f</text></g>
+<g class="a-pop" style="--d:1.15s"><rect class="ft-ta" x="265.5" y="84" width="35.0" height="16" rx="2"/><text class="o-nt" x="283" y="95" text-anchor="middle">FSE_b</text></g>
+<text class="o-g a-in" style="--d:1.6s" x="184" y="112" text-anchor="end">0,0</text>
+<text class="o-g a-in" style="--d:1.6s" x="226" y="112" text-anchor="start">else</text>
+<g class="a-pop" style="--d:1.8s"><rect class="o-end" x="163.0" y="124" width="34" height="16" rx="2"/><text class="o-nt" x="180" y="135" text-anchor="middle">end</text></g>
+<g class="a-pop" style="--d:2.15s"><rect class="ft-ta" x="214.5" y="124" width="35.0" height="16" rx="2"/><text class="o-nt" x="232" y="135" text-anchor="middle">FSE_b</text></g>
+<g class="a-pop" style="--d:2.4s"><rect class="ft-dec" x="263.0" y="124" width="40.0" height="16" rx="2"/><text class="o-nt" x="283" y="135" text-anchor="middle">decode</text></g>
+<g class="a-pop" style="--d:2.45s"><rect class="ft-dec" x="212.0" y="162" width="40.0" height="16" rx="2"/><text class="o-nt" x="232" y="173" text-anchor="middle">decode</text></g><g class="ft-file a-in" style="--d:2.6s"><rect x="8" y="172" width="86" height="20" rx="3"/><text x="51" y="186" text-anchor="middle">protocol.fpdl</text></g></svg>
+      <p>An FPDL program describes the adaptive flow, followed by symbolic execution which enumerates every execution path. Each path is a sequence of syndrome-extraction circuits, branching on the syndrome-flag outcomes, ending in <code>decode()</code> or <code>end()</code>.</p>
     </li>
     <li class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 40 20"><path d="M2 10 H30"/><path d="M28 4 l9 6 l-9 6z"/></svg></li>
     <li class="flow-step">
@@ -97,40 +122,22 @@
   <h2 class="center-h">Verification properties</h2>
   <div class="checks">
     <div class="check">
-      <svg viewBox="0 0 160 90" role="img" aria-label="A circuit whose measurement matches the declared stabilizer.">
-        <g class="ck-wire"><path d="M10 20 H150"/><path d="M10 40 H150"/><path d="M10 60 H150"/><path d="M10 80 H120"/></g>
-        <g class="ck-link"><path d="M40 20 V80"/><path d="M70 40 V80"/><path d="M100 60 V80"/></g>
-        <g class="ck-dot"><circle cx="40" cy="80" r="3.2"/><circle cx="70" cy="80" r="3.2"/><circle cx="100" cy="80" r="3.2"/></g>
-        <g class="ck-box"><rect x="31" y="11" width="18" height="18" rx="2"/><rect x="61" y="31" width="18" height="18" rx="2"/><rect x="91" y="51" width="18" height="18" rx="2"/></g>
-        <g class="ck-bt"><text x="40" y="24" text-anchor="middle">X</text><text x="70" y="44" text-anchor="middle">Z</text><text x="100" y="64" text-anchor="middle">Z</text></g>
-        <rect class="ck-meter" x="120" y="70" width="22" height="20" rx="2"/><text class="ck-mt" x="131" y="84" text-anchor="middle">M</text>
-        <circle class="ck-ok" cx="146" cy="40" r="11"/><path class="ck-tick" d="M140 40 l4 4 l8 -9"/>
-      </svg>
+      <svg viewBox="0 0 240 140" role="img" aria-label="Two panels: with an X error the outcome is 1 and the error passes; without errors the outcome is deterministically 0."><text class="o-sub" x="54" y="14" text-anchor="middle">Correctness</text><g class="ck-wire"><path d="M12 34 H100"/><path d="M12 54 H100"/><path d="M12 84 H74"/></g><path class="fc-link " d="M40 34 V84"/><circle class="fc-dot " cx="40" cy="34" r="3"/><circle class="fc-oplus" cx="40" cy="84" r="6"/><path class="fc-link" d="M34 84 H46 M40 78 V90"/><path class="fc-link " d="M58 54 V84"/><circle class="fc-dot " cx="58" cy="54" r="3"/><circle class="fc-oplus" cx="58" cy="84" r="6"/><path class="fc-link" d="M52 84 H64 M58 78 V90"/><rect class="ck-meter" x="74" y="75" width="18" height="18"/><text class="ck-mt" x="83" y="88" text-anchor="middle">M</text><rect class="o-cx" x="16" y="27" width="14" height="14"/><text class="o-ct o-cxt" x="23" y="37.5" text-anchor="middle">X</text><rect class="o-cx" x="100" y="27" width="14" height="14"/><text class="o-ct o-cxt" x="107" y="37.5" text-anchor="middle">X</text><rect class="o-out1" x="96" y="75" width="16" height="18"/><text class="o-out1t" x="104" y="88" text-anchor="middle">1</text><text class="o-cap" x="60" y="112" text-anchor="middle">E = X: outcome 1,</text><text class="o-cap" x="60" y="124" text-anchor="middle">E passes unchanged</text><path class="o-rule" d="M120 8 V128"/><text class="o-sub" x="174" y="14" text-anchor="middle">Determinism</text><g class="ck-wire"><path d="M132 34 H220"/><path d="M132 54 H220"/><path d="M132 84 H194"/></g><path class="fc-link " d="M160 34 V84"/><circle class="fc-dot " cx="160" cy="34" r="3"/><circle class="fc-oplus" cx="160" cy="84" r="6"/><path class="fc-link" d="M154 84 H166 M160 78 V90"/><path class="fc-link " d="M178 54 V84"/><circle class="fc-dot " cx="178" cy="54" r="3"/><circle class="fc-oplus" cx="178" cy="84" r="6"/><path class="fc-link" d="M172 84 H184 M178 78 V90"/><rect class="ck-meter" x="194" y="75" width="18" height="18"/><text class="ck-mt" x="203" y="88" text-anchor="middle">M</text><rect class="o-cx" x="136" y="27" width="14" height="14"/><text class="o-ct o-cxt" x="143" y="37.5" text-anchor="middle">X</text><rect class="o-cx" x="220" y="27" width="14" height="14"/><text class="o-ct o-cxt" x="227" y="37.5" text-anchor="middle">X</text><rect class="o-out1" x="216" y="64" width="16" height="12"/><text class="o-out1t" x="224" y="73.5" text-anchor="middle" style="font-size:8.5px">1</text><rect class="o-out1" x="216" y="78" width="16" height="12"/><text class="o-out1t" x="224" y="87.5" text-anchor="middle" style="font-size:8.5px">1</text><rect class="o-out1" x="216" y="92" width="16" height="12"/><text class="o-out1t" x="224" y="101.5" text-anchor="middle" style="font-size:8.5px">1</text><text class="o-cap" x="180" y="112" text-anchor="middle">same E, same outcome</text><text class="o-cap" x="180" y="124" text-anchor="middle">in every run: never random</text></svg>
       <h3>Circuit Validity</h3>
-      <p><b>Circuits measure what they claim.</b> Each syndrome-extraction circuit measures its declared stabilizers deterministically and leaves the encoded state unchanged.</p>
+      <p>Each circuit should measure its generators as an ideal measurement would.</p>
+      <ul class='ol'><li><b>Correctness.</b> Outcome bit <i>i</i> flips iff <i>E</i> anticommutes with <i>g</i><sub><i>i</i></sub>; the data error passes through as <i>E</i>·<i>S</i>.</li><li><b>Determinism.</b> Every measurement observes a stabilizer, so each outcome is fixed by the error and never random; with no error every ancilla reads 0, and logical operators keep their sign.</li></ul>
     </div>
     <div class="check">
-      <svg viewBox="0 0 160 90" role="img" aria-label="A decision-tree path that stops; the stop must be justified.">
-        <g class="ck-tedge"><path d="M30 45 H52"/><path d="M90 45 C100 45 100 22 112 22"/><path d="M90 45 C100 45 100 68 112 68"/></g>
-        <circle class="ck-tstart" cx="20" cy="45" r="9"/>
-        <rect class="ck-tnode" x="52" y="34" width="38" height="22" rx="3"/>
-        <rect class="ck-tnode" x="112" y="12" width="30" height="20" rx="3"/>
-        <circle class="ck-tstop" cx="127" cy="68" r="12"/><text class="ck-tq" x="127" y="72" text-anchor="middle">?</text>
-      </svg>
+      <svg viewBox="0 0 240 140" role="img" aria-label="A decision tree with four terminals: three justified by CF1, CF2 and CF3, one by none, a control-flow bug."><g class="ck-tedge"><path d="M120 22 V34"/><path d="M120 50 C120 62 30 60 30 72"/><path d="M120 50 C120 62 90 60 90 72"/><path d="M120 50 C120 62 150 60 150 72"/><path d="M120 50 C120 62 210 60 210 72"/></g><rect class="ck-tstart" x="104" y="6" width="32" height="16"/><text class="o-nt" x="120" y="17" text-anchor="middle">start</text><rect class="ft-af" x="96" y="34" width="48" height="16"/><text class="o-nt" x="120" y="45" text-anchor="middle">rounds</text><g class="o-chip ok"><rect x="8" y="72" width="44" height="16"/><text x="30.0" y="83.5" text-anchor="middle">CF1 ✓</text></g><g class="o-chip ok"><rect x="68" y="72" width="44" height="16"/><text x="90.0" y="83.5" text-anchor="middle">CF2 ✓</text></g><g class="o-chip ok"><rect x="128" y="72" width="44" height="16"/><text x="150.0" y="83.5" text-anchor="middle">CF3 ✓</text></g><g class="o-chip bad"><rect x="188" y="72" width="44" height="16"/><text x="210.0" y="83.5" text-anchor="middle">none ✕</text></g><g class="o-flagmark"><rect x="60" y="92" width="60" height="14"/><text x="90" y="102" text-anchor="middle">(t−m)-flag ✓</text></g><text class="o-cap2" x="30" y="122" text-anchor="middle">t detected</text><text class="o-cap2" x="90" y="122" text-anchor="middle">t−m+1 repeats</text><text class="o-cap2" x="150" y="122" text-anchor="middle">weight ≤ s</text><text class="o-cap2 o-red" x="210" y="122" text-anchor="middle">CF bug</text><text class="o-cap" x="120" y="137" text-anchor="middle">every terminal, every execution with r + s ≤ t</text></svg>
       <h3>Protocol Validity</h3>
-      <p><b>Every stop is justified.</b> At every terminal, the faults are either all detected, repeated in identical unflagged rounds, or too few to leave a high-weight error, and the flag circuits satisfy the flag condition.</p>
+      <p>A path may stop only when its outcomes are conclusive against any <i>r</i> + <i>s</i> ≤ <i>t</i> faults. Each terminating path meets one of:</p>
+      <ul class='ol'><li><b>CF1.</b> ≥ <i>t</i> faults detected; all remaining errors share one syndrome.</li><li><b>CF2.</b> <i>m</i> &lt; <i>t</i> faults detected, then <i>t</i> − <i>m</i> + 1 identical unflagged full rounds; their circuits are (<i>t</i> − <i>m</i>)-flag.</li><li><b>CF3.</b> The remaining error is within weight <i>s</i> of the code space.</li></ul>
     </div>
     <div class="check">
-      <svg viewBox="0 0 160 90" role="img" aria-label="Two errors with the same syndrome whose product is a logical operator.">
-        <rect class="ck-syn" x="20" y="10" width="120" height="44" rx="6"/>
-        <text class="ck-cap" x="80" y="68" text-anchor="middle">same outcomes</text>
-        <g class="ck-e1"><rect x="34" y="22" width="34" height="20" rx="3"/><text x="51" y="36" text-anchor="middle">E1</text></g>
-        <g class="ck-e2"><rect x="92" y="22" width="34" height="20" rx="3"/><text x="109" y="36" text-anchor="middle">E2</text></g>
-        <path class="ck-bad" d="M68 32 H92"/>
-        <text class="ck-badt" x="80" y="86" text-anchor="middle">E1·E2 logical: ✕</text>
-      </svg>
+      <svg viewBox="0 0 240 140" role="img" aria-label="Three error sets, one per record; the third holds two errors whose product is the logical XXXXX."><text class="o-sub" x="120" y="12" text-anchor="middle">error sets Ɛ(π, m), one per record m</text><rect class="o-set " x="8" y="32" width="68" height="54" rx="10"/><text class="o-settitle" x="42.0" y="27" text-anchor="middle">record m₁</text><text class="o-pstr z" x="42.0" y="50" text-anchor="middle">XIIII</text><text class="o-pstr z" x="42.0" y="66" text-anchor="middle">IZZXI</text><text class="o-okt" x="42.0" y="99" text-anchor="middle">differ by S ✓</text><rect class="o-set " x="86" y="32" width="68" height="38" rx="10"/><text class="o-settitle" x="120.0" y="27" text-anchor="middle">record m₂</text><text class="o-pstr f" x="120.0" y="50" text-anchor="middle">IIZII</text><text class="o-okt" x="120.0" y="83" text-anchor="middle">one error ✓</text><rect class="o-set bad" x="164" y="32" width="68" height="54" rx="10"/><text class="o-settitle" x="198.0" y="27" text-anchor="middle">record m₃</text><text class="o-pstr z" x="198.0" y="50" text-anchor="middle">XXIII</text><text class="o-pstr x" x="198.0" y="66" text-anchor="middle">IIXXX</text><text class="o-badt2" x="198.0" y="99" text-anchor="middle">E₁E₂ = XXXXX ✕</text><text class="o-cap" x="120" y="126" text-anchor="middle">same record ⇒ same logical class (up to S)</text><text class="o-cap" x="120" y="138" text-anchor="middle">[[5,1,3]] code: XZZXI ∈ S, XXXXX ∈ N(S)∖S</text></svg>
       <h3>Correctability</h3>
-      <p><b>Every run can be corrected.</b> No two executions with at most <i>t</i> faults yield the same measurement record but residual errors that differ by a logical operator.</p>
+      <p>Executions that cannot be told apart must admit one correction.</p>
+      <ul class='ol'><li>For every path π and record <i>m</i>, the error set <i>Ɛ</i>(π, <i>m</i>) of residual errors with <i>r</i> + <i>s</i> ≤ <i>t</i> contains no <i>E</i><sub>1</sub>, <i>E</i><sub>2</sub> with <i>E</i><sub>1</sub><i>E</i><sub>2</sub> ∈ <i>N</i>(<i>S</i>) ∖ <i>S</i>.</li><li>Equivalently, each record determines a correction up to a stabilizer.</li></ul>
     </div>
   </div>
   <details class="defs">
