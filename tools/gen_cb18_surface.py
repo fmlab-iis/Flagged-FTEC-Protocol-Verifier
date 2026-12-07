@@ -99,17 +99,15 @@ def fpdl(n, d, name, checks):
     nf = sum(1 for _, qs in checks if len(qs) == 4)
     G8 = gen_list(checks, 8)
     G12 = gen_list(checks, 15)
-    # The conditions are written in terms of the gvar constant t; only the
-    # number of them depends on t.
-    tcs = []
-    tcs.append(("((n_c_same == t - n_diff and n_c_same != 0) and n_flag == 0)", "dec_prev"))
-    tcs.append(("(n_diff == t and n_flag == 0)", "b_plain"))
-    tcs.append(("(n_flag == t)", "b_flags"))
-    for m in range(1, t):
-        tcs.append((f"(n_diff == t - {m} and n_flag == {m})", "b_flags"))
-    for m in range(1, t):
-        for nd in range(0, t - m):
-            tcs.append((f"(n_same == t - {m + nd} and n_diff == {nd} and n_flag == {m})", "flags_prev"))
+    # CB18's five stopping rules, written for any t with the gvar constant t.
+    tcs = [
+        ("((n_c_same == t - n_diff and n_c_same != 0) and n_flag == 0)", "dec_prev"),
+        ("(n_diff == t and n_flag == 0)", "b_plain"),
+        ("(n_flag == t)", "b_flags"),
+        ("(n_flag >= 1 and n_flag < t and n_diff == t - n_flag)", "b_flags"),
+        ("(n_flag >= 1 and n_flag < t and n_diff < t - n_flag and n_same == t - n_flag - n_diff)",
+         "flags_prev"),
+    ]
     bodies = {
         "dec_prev": "{ decode(mr[s_prev]); }",
         "b_plain": "{\n            bit[n - 1] s = ⊥;\n            (s,) = FSE_b();\n            decode(mr[s]);\n        }",
@@ -143,8 +141,8 @@ def fpdl(n, d, name, checks):
         }}
 
     gvar:
-        const cnt n = {n};   // [[n,1,d]]
-        const cnt t = {t};    // (d - 1) / 2
+        const cnt n = {n};
+        const cnt t = {t};
 
         cnt n_c_same = 0;
         cnt n_same = 0;

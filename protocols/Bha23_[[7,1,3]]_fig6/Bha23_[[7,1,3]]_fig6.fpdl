@@ -1,4 +1,3 @@
-
 protocol Bha23_[[7,1,3]]_fig6:
 
     code:
@@ -57,9 +56,6 @@ protocol Bha23_[[7,1,3]]_fig6:
         mr  m = mr[];
 
     af:
-        // The circuits measure -P, so s = 1 is the trivial outcome. Measure
-        // the generators one by one with flag circuits, and stop at the first
-        // nontrivial syndrome or flag.
         (s,f) = IZZXXYY_f(); m.push({s,f});
         if ((s == 1) and (f == 0)) { (s,f) = XIXYZYZ_f(); m.push({s,f}); }
         if ((s == 1) and (f == 0)) { (s,f) = ZXYYXZI_f(); m.push({s,f}); }

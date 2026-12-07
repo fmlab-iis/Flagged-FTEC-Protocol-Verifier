@@ -1,8 +1,3 @@
-// The while (!tc) form of protocols/LL25_[[5,1,3]]_[2,2]^T, kept so that make check can
-// confirm the straight-line rewrite there has the same decision tree
-// (tools/compare_trees.py).
-
-
 protocol LL25_[[5,1,3]]_[2,2]^T:
 
     code:

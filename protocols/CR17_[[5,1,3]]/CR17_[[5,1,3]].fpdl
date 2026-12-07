@@ -1,4 +1,3 @@
-
 protocol CR17_[[5,1,3]]:
 
     code:
@@ -62,8 +61,6 @@ protocol CR17_[[5,1,3]]:
         mr  m = mr[];
 
     af:
-        // Measure the generators one by one with flag circuits, and stop at
-        // the first nontrivial syndrome or flag.
         (s,f) = XZZXI_f(); m.push({s,f});
         if ((s == 0) and (f == 0)) { (s,f) = IXZZX_f(); m.push({s,f}); }
         if ((s == 0) and (f == 0)) { (s,f) = XIXZZ_f(); m.push({s,f}); }

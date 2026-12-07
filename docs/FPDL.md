@@ -216,9 +216,9 @@ cannot be declared again.
 
 ```fpdl
 gvar:
-    const cnt n = 17;          // [[n,1,d]]
-    const cnt t = 2;           // (d - 1) / 2
-    bit[n - 1] s_prev = ⊥;     // one bit per generator
+    const cnt n = 17;
+    const cnt t = 2;
+    bit[n - 1] s_prev = ⊥;
 ```
 
 A `const cnt` must be initialized with a constant expression: integers,

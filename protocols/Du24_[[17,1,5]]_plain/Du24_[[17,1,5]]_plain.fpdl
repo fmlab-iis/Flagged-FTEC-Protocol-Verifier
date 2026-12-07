@@ -56,8 +56,8 @@ protocol Du24_[[17,1,5]]_plain:
         }
 
     gvar:
-        const cnt n = 17;   // [[n,1,d]]
-        const cnt t = 2;    // (d - 1) / 2
+        const cnt n = 17;
+        const cnt t = 2;
 
         cnt n_c_same = 0;
         cnt n_same = 0;
@@ -72,8 +72,8 @@ protocol Du24_[[17,1,5]]_plain:
         1: ((n_c_same == t - n_diff and n_c_same != 0) and n_flag == 0)
         2: (n_diff == t and n_flag == 0)
         3: (n_flag == t)
-        4: (n_diff == t - 1 and n_flag == 1)
-        5: (n_same == t - 1 and n_diff == 0 and n_flag == 1)
+        4: (n_flag >= 1 and n_flag < t and n_diff == t - n_flag)
+        5: (n_flag >= 1 and n_flag < t and n_diff < t - n_flag and n_same == t - n_flag - n_diff)
 
     af:
         while(!tc) {
