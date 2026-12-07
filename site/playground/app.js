@@ -15,6 +15,9 @@
   const plist = $('plist'), tabs = $('tabs'), editor = $('editor'), entrySel = $('entry');
   const runBtn = $('run'), stopBtn = $('stop'), statusEl = $('status'), out = $('console');
 
+  // The worker passes its ?v= on to ftec.js and ftec.wasm, so a new build is
+  // never paired with a cached old half.
+  const WORKER = 'worker.js?v=20261207k';
   let bundled = [];                 // from protocols.json
   const workspaces = new Map();     // name -> { files, entry, custom, origin }
   let current = null;               // workspace name
@@ -322,7 +325,7 @@
   // --- running ---------------------------------------------------------------------
   function spawnWorker() {
     workerReady = false;
-    worker = new Worker('worker.js');
+    worker = new Worker(WORKER);
     worker.onmessage = onWorkerMessage;
     worker.onerror = e => {
       line('error: ' + (e.message || 'the verifier failed to load'), 'err');
@@ -369,7 +372,7 @@
     if (!snap || !snap.ws.entry) { showTreeNote('Add an .fpdl file to see its decision tree.'); return; }
     const seq = ++treeSeq;
     if (treeWorker) treeWorker.terminate();
-    const w = treeWorker = new Worker('worker.js');
+    const w = treeWorker = new Worker(WORKER);
     const lines = [], errs = [];
     treeNote.dataset.state = 'busy';
     w.onerror = () => { if (seq === treeSeq) showTreeNote('The decision tree could not be drawn (the verifier failed to load).'); };
@@ -518,7 +521,7 @@
     const btn = $('export-qasm');
     btn.disabled = true;
     btn.textContent = 'Exporting…';
-    const w = new Worker('worker.js');
+    const w = new Worker(WORKER);
     const done = message => {
       w.terminate();
       btn.disabled = false;
@@ -881,18 +884,12 @@
         }
 
     gvar:
-        bit[4] s = ⊥;
-
-    tc:
-        1: (s != ⊥)
+        const cnt n = 5;
+        bit[n - 1] s = ⊥;
 
     af:
-        while(!tc) {
-            (s,) = FSE_b();
-        }
-
-    ta:
-        1: { decode(mr[s]); }
+        (s,) = FSE_b();
+        decode(mr[s]);
 `;
   const QASM_TEMPLATE = `OPENQASM 3.0;
 include "stdgates.inc";
